@@ -96,14 +96,27 @@
                     android:layout_gravity="center_horizontal"
                     android:layout_marginTop="8dp" />
 
-                <io.github.controlwear.virtual.joystick.android.JoystickView
-                    android:id="@+id/left_stick"
+                <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_weight="1"
-                    app:JV_backgroundColor="#444444"
-                    app:JV_buttonColor="#FF0000" />
+                    android:layout_weight="1">
+
+                    <io.github.controlwear.virtual.joystick.android.JoystickView
+                        android:id="@+id/left_stick"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center_horizontal"
+                        app:JV_backgroundColor="#444444"
+                        app:JV_buttonColor="#FF0000" />
+
+                    <io.github.controlwear.virtual.joystick.demo.GamepadButton
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:layout_gravity="bottom|end"
+                        android:layout_marginBottom="8dp"
+                        android:tag="L3"
+                        android:text="L3" />
+                </FrameLayout>
             </LinearLayout>
 
             <!-- Readouts and connection -->
@@ -196,14 +209,27 @@
                         android:textSize="18sp" />
                 </FrameLayout>
 
-                <io.github.controlwear.virtual.joystick.android.JoystickView
-                    android:id="@+id/right_stick"
+                <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_weight="1"
-                    app:JV_backgroundColor="#444444"
-                    app:JV_buttonColor="#FF0000" />
+                    android:layout_weight="1">
+
+                    <io.github.controlwear.virtual.joystick.android.JoystickView
+                        android:id="@+id/right_stick"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center_horizontal"
+                        app:JV_backgroundColor="#444444"
+                        app:JV_buttonColor="#FF0000" />
+
+                    <io.github.controlwear.virtual.joystick.demo.GamepadButton
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:layout_gravity="bottom|start"
+                        android:layout_marginBottom="8dp"
+                        android:tag="R3"
+                        android:text="R3" />
+                </FrameLayout>
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

@@ -30,7 +30,7 @@ class GamepadSender {
     private static final int MIN_PRESS = 50; // in milliseconds
 
     /** The position in this list is the bit in the packet, the receiver uses the same order. */
-    enum Key { A, B, X, Y, LB, RB, LT, RT, BACK, START, UP, DOWN, LEFT, RIGHT }
+    enum Key { A, B, X, Y, LB, RB, LT, RT, BACK, START, UP, DOWN, LEFT, RIGHT, L3, R3 }
 
     interface Listener {
         /** Called from the sending thread. */
