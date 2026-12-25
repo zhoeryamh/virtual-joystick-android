@@ -2,24 +2,16 @@ package io.github.controlwear.virtual.joystick.demo;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.os.Bundle;
-import android.text.InputType;
-import android.text.method.DigitsKeyListener;
-import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import io.github.controlwear.virtual.joystick.android.JoystickView;
 
-/**
- * Two joysticks with a live readout of angle and strength for each, which can be sent to
- * the Windows receiver.
- */
+/** An on-screen gamepad with two joysticks and buttons, sent to the Windows receiver. */
 public class MainActivity extends Activity {
 
     /** Callback interval in milliseconds (about 60 updates per second). */
@@ -27,35 +19,36 @@ public class MainActivity extends Activity {
 
     private static final String PREF_HOST = "host";
 
-    private final StickSender sender = new StickSender();
+    private final GamepadSender sender = new GamepadSender();
     private boolean sending;
     private EditText host;
-    private Button startStop;
+    private Button connect;
     private TextView status;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setContentView(R.layout.activity_main);
 
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setFitsSystemWindows(true);
-        row.setFocusableInTouchMode(true); // keeps the address field from taking focus at launch
+        bindStick("L", R.id.left_stick, R.id.left_readout, sender::setLeft);
+        bindStick("R", R.id.right_stick, R.id.right_readout, sender::setRight);
+        bindButtons();
+        bindConnection();
+    }
 
-        LinearLayout readouts = new LinearLayout(this);
-        readouts.setOrientation(LinearLayout.VERTICAL);
-        TextView left = readout("L");
-        TextView right = readout("R");
-        readouts.addView(left);
-        readouts.addView(right);
-        addConnectionControls(readouts);
-
-        row.addView(joystick("L", left, sender::setLeft), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 2));
-        row.addView(readouts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        row.addView(joystick("R", right, sender::setRight), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 2));
-
-        setContentView(row);
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            // full screen: more room for the controls, and no accidental system bar touches
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
     }
 
     @Override
@@ -72,18 +65,33 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
-    private void addConnectionControls(LinearLayout parent) {
-        host = new EditText(this);
-        host.setHint("PC IP address");
-        host.setGravity(Gravity.CENTER);
-        host.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        host.setKeyListener(DigitsKeyListener.getInstance("0123456789."));
-        host.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        host.setText(getPreferences(MODE_PRIVATE).getString(PREF_HOST, ""));
+    private void bindStick(String name, int stickId, int readoutId, JoystickView.OnMoveListener target) {
+        TextView readout = findViewById(readoutId);
+        readout.setText(format(name, 0, 0));
 
-        startStop = new Button(this);
-        startStop.setText("Start");
-        startStop.setOnClickListener(view -> {
+        JoystickView joystick = findViewById(stickId);
+        joystick.setOnMoveListener((angle, strength) -> {
+            readout.setText(format(name, angle, strength));
+            target.onMove(angle, strength);
+        }, LOOP_INTERVAL);
+    }
+
+    /** Each button in the layout is tagged with the name of its key. */
+    private void bindButtons() {
+        View root = findViewById(android.R.id.content);
+        for (GamepadSender.Key key : GamepadSender.Key.values()) {
+            GamepadButton button = root.findViewWithTag(key.name());
+            button.setOnPressListener(down -> sender.setKey(key, down));
+        }
+    }
+
+    private void bindConnection() {
+        host = findViewById(R.id.host);
+        connect = findViewById(R.id.connect);
+        status = findViewById(R.id.status);
+
+        host.setText(getPreferences(MODE_PRIVATE).getString(PREF_HOST, ""));
+        connect.setOnClickListener(view -> {
             if (sending) {
                 stopSending("Stopped");
             } else if (host.getText().length() == 0) {
@@ -94,20 +102,13 @@ public class MainActivity extends Activity {
                 startSending();
             }
         });
-
-        status = new TextView(this);
-        status.setGravity(Gravity.CENTER);
-
-        parent.addView(host);
-        parent.addView(startStop);
-        parent.addView(status);
     }
 
     private void startSending() {
         String address = host.getText().toString();
         sending = true;
         host.setEnabled(false);
-        startStop.setText("Stop");
+        connect.setText("Disconnect");
         status.setText("Sending to " + address);
         sender.start(address, e -> runOnUiThread(() -> stopSending("Cannot send: " + e.getMessage())));
     }
@@ -116,26 +117,8 @@ public class MainActivity extends Activity {
         sender.stop();
         sending = false;
         host.setEnabled(true);
-        startStop.setText("Start");
+        connect.setText("Connect");
         status.setText(message);
-    }
-
-    private TextView readout(String name) {
-        TextView view = new TextView(this);
-        view.setGravity(Gravity.CENTER);
-        view.setText(format(name, 0, 0));
-        return view;
-    }
-
-    private JoystickView joystick(String name, TextView readout, JoystickView.OnMoveListener target) {
-        JoystickView joystick = new JoystickView(this);
-        joystick.setButtonColor(Color.RED);
-        joystick.setBackgroundColor(Color.DKGRAY);
-        joystick.setOnMoveListener((angle, strength) -> {
-            readout.setText(format(name, angle, strength));
-            target.onMove(angle, strength);
-        }, LOOP_INTERVAL);
-        return joystick;
     }
 
     private static String format(String name, int angle, int strength) {
