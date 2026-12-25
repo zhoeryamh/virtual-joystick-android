@@ -9,6 +9,8 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
+import java.security.SecureRandom;
+
 import io.github.controlwear.virtual.joystick.android.JoystickView;
 
 /** An on-screen gamepad with two joysticks and buttons, sent to the Windows receiver. */
@@ -19,8 +21,9 @@ public class MainActivity extends Activity {
 
     private static final String PREF_HOST = "host";
     private static final String PREF_USB = "usb";
+    private static final String PREF_ID = "id";
 
-    private final GamepadSender sender = new GamepadSender();
+    private GamepadSender sender;
     private boolean sending;
     private boolean usb;
     private Rumble rumble;
@@ -36,6 +39,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(R.layout.activity_main);
         rumble = new Rumble(this);
+        sender = new GamepadSender(phoneId());
 
         bindStick("L", R.id.left_stick, R.id.left_readout, sender::setLeft);
         bindStick("R", R.id.right_stick, R.id.right_readout, sender::setRight);
@@ -74,6 +78,17 @@ public class MainActivity extends Activity {
         rumble.stop();
         motion.pause();
         super.onPause();
+    }
+
+    /** Chosen at random on the first start, the receiver knows this phone by it. */
+    private String phoneId() {
+        SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        String id = preferences.getString(PREF_ID, null);
+        if (id == null) {
+            id = Long.toHexString(new SecureRandom().nextLong());
+            preferences.edit().putString(PREF_ID, id).apply();
+        }
+        return id;
     }
 
     private void bindStick(String name, int stickId, int readoutId, JoystickView.OnMoveListener target) {
@@ -205,7 +220,7 @@ public class MainActivity extends Activity {
         sending = true;
         showLink();
         connect.setText("Disconnect");
-        status.setText(usb ? "Waiting for the PC" : "Sending to " + address);
+        status.setText(describe(GamepadSender.NO_ANSWER, address));
         GamepadSender.Listener listener = new GamepadSender.Listener() {
             @Override
             public void onError(Exception e) {
@@ -218,10 +233,10 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onUsbConnection(boolean connected) {
+            public void onPlayer(int player) {
                 runOnUiThread(() -> {
                     if (sending) { // may arrive after Disconnect
-                        status.setText(connected ? "Sending over USB" : "Waiting for the PC");
+                        status.setText(describe(player, address));
                     }
                 });
             }
@@ -231,6 +246,16 @@ public class MainActivity extends Activity {
         } else {
             sender.start(address, listener);
         }
+    }
+
+    private String describe(int player, String address) {
+        if (player == 0) {
+            return "No free player, 4 at most";
+        }
+        if (player > 0) {
+            return "Player " + player + (usb ? " over USB" : " on Wi-Fi");
+        }
+        return usb ? "Waiting for the PC" : "Sending to " + address;
     }
 
     private void stopSending(String message) {

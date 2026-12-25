@@ -23,13 +23,17 @@ import java.util.Locale;
  * every message ends with a new line.
  * <p>
  * Packet sent: "VJ3 sequence leftAngle leftStrength rightAngle rightStrength buttons
- * leftTrigger rightTrigger", the triggers being the analog part, from 0 to 255
+ * leftTrigger rightTrigger id", the triggers being the analog part, from 0 to 255, and the id
+ * telling the receiver which phone this is, so that it gets the same player back
  * <p>
- * Packet received: "VJR largeMotor smallMotor", repeated while the receiver is running
+ * Packets received, repeated while the receiver is running: "VJR largeMotor smallMotor", and
+ * "VJP player" with 1 to 4, or 0 when all the players are taken
  */
 class GamepadSender {
 
     static final int PORT = 45455;
+    /** Instead of a player number, when the receiver does not answer. */
+    static final int NO_ANSWER = -1;
     private static final int INTERVAL = 16; // in milliseconds
 
     /** The vibration stops if the receiver is silent for this long. */
@@ -51,10 +55,54 @@ class GamepadSender {
         /** Called from a background thread, with motor speeds from 0 to 255. */
         void onVibration(int largeMotor, int smallMotor);
 
-        /** Over USB only, called from the sending thread when the receiver starts or stops answering. */
-        void onUsbConnection(boolean connected);
+        /**
+         * Called from a background thread when the answer changes: 1 to 4, 0 when all the players
+         * are taken, or {@link #NO_ANSWER}.
+         */
+        void onPlayer(int player);
     }
 
+    /** Reads what the receiver says, used by one thread only. */
+    private static class Replies {
+        private final Listener listener;
+        private int player = NO_ANSWER;
+
+        Replies(Listener listener) {
+            this.listener = listener;
+        }
+
+        /** Returns false if the message is not from a receiver. */
+        boolean read(String message) {
+            String[] parts = message.split(" ");
+            try {
+                if (parts.length == 3 && parts[0].equals("VJR")) {
+                    listener.onVibration(motorSpeed(parts[1]), motorSpeed(parts[2]));
+                    return true;
+                }
+                if (parts.length == 2 && parts[0].equals("VJP")) {
+                    setPlayer(Integer.parseInt(parts[1]));
+                    return true;
+                }
+            } catch (NumberFormatException e) {
+                // not from our receiver
+            }
+            return false;
+        }
+
+        void silent() {
+            listener.onVibration(0, 0);
+            setPlayer(NO_ANSWER);
+        }
+
+        private void setPlayer(int number) {
+            if (number != player) {
+                player = number;
+                listener.onPlayer(number);
+            }
+        }
+    }
+
+    private final String id;
     private int leftAngle, leftStrength, rightAngle, rightStrength;
     private int heldKeys;
     private int tilt; // steering from the sensor, -100 to 100
@@ -62,6 +110,11 @@ class GamepadSender {
     private int aimX, aimY; // from the gyroscope, added to the right stick
     private final long[] reportUntil = new long[Key.values().length];
     private Thread thread;
+
+    /** @param id letters and digits, up to 32, which stay the same for this phone */
+    GamepadSender(String id) {
+        this.id = id;
+    }
 
     synchronized void setLeft(int angle, int strength) {
         leftAngle = angle;
@@ -132,7 +185,7 @@ class GamepadSender {
                 // stop() was called
             }
             // leave the receiver with everything released
-            send(socket, address, "VJ3 " + sequence + " 0 0 0 0 0 0 0");
+            send(socket, address, release(sequence));
         } catch (IOException e) {
             listener.onError(e);
         }
@@ -140,7 +193,7 @@ class GamepadSender {
 
     private void sendUsb(Listener listener) {
         long sequence = 0;
-        boolean connected = false;
+        Replies replies = new Replies(listener);
         try {
             while (!Thread.currentThread().isInterrupted()) {
                 try (Socket socket = new Socket()) {
@@ -160,24 +213,20 @@ class GamepadSender {
                                 line.append((char) next);
                                 continue;
                             }
-                            if (readVibration(line.toString(), listener)) {
+                            if (replies.read(line.toString())) {
                                 lastReply = SystemClock.uptimeMillis();
-                                if (!connected) {
-                                    connected = true;
-                                    listener.onUsbConnection(true);
-                                }
                             }
                             line.setLength(0);
                         }
                         // without a receiver, adb accepts the connection and closes it right away
                         if (SystemClock.uptimeMillis() - lastReply > VIBRATION_TIMEOUT) {
-                            listener.onVibration(0, 0);
+                            replies.silent();
                         }
                         try {
                             Thread.sleep(INTERVAL);
                         } catch (InterruptedException e) {
                             // stop() was called, leave the receiver with everything released
-                            write(out, "VJ3 " + sequence + " 0 0 0 0 0 0 0");
+                            write(out, release(sequence));
                             return;
                         }
                     }
@@ -185,10 +234,8 @@ class GamepadSender {
                     // no cable or no receiver yet, or it went away
                 }
 
-                listener.onVibration(0, 0);
-                if (connected && !Thread.currentThread().isInterrupted()) {
-                    connected = false;
-                    listener.onUsbConnection(false);
+                if (!Thread.currentThread().isInterrupted()) {
+                    replies.silent();
                 }
                 try {
                     Thread.sleep(RETRY_DELAY);
@@ -207,6 +254,7 @@ class GamepadSender {
 
     private static void receive(DatagramSocket socket, InetAddress receiver, Listener listener) {
         DatagramPacket packet = new DatagramPacket(new byte[32], 32);
+        Replies replies = new Replies(listener);
         try {
             socket.setSoTimeout(VIBRATION_TIMEOUT);
             while (!socket.isClosed()) {
@@ -214,34 +262,22 @@ class GamepadSender {
                 try {
                     socket.receive(packet);
                 } catch (SocketTimeoutException e) {
-                    listener.onVibration(0, 0);
+                    if (!socket.isClosed()) {
+                        replies.silent();
+                    }
                     continue;
                 }
                 if (!packet.getAddress().equals(receiver)) {
                     continue;
                 }
-                readVibration(new String(packet.getData(), 0, packet.getLength(),
-                        StandardCharsets.US_ASCII), listener);
+                replies.read(new String(packet.getData(), 0, packet.getLength(),
+                        StandardCharsets.US_ASCII));
             }
         } catch (IOException e) {
             // the socket was closed
         } finally {
             listener.onVibration(0, 0);
         }
-    }
-
-    /** Passes on the vibration of a "VJR" message, returns false for anything else. */
-    private static boolean readVibration(String message, Listener listener) {
-        String[] parts = message.split(" ");
-        if (parts.length != 3 || !parts[0].equals("VJR")) {
-            return false;
-        }
-        try {
-            listener.onVibration(motorSpeed(parts[1]), motorSpeed(parts[2]));
-        } catch (NumberFormatException e) {
-            return false;
-        }
-        return true;
     }
 
     private static int motorSpeed(String text) {
@@ -258,8 +294,13 @@ class GamepadSender {
         }
         int[] left = addToStick(leftAngle, leftStrength, tilt, 0);
         int[] right = addToStick(rightAngle, rightStrength, aimX, aimY);
-        return String.format(Locale.US, "VJ3 %d %d %d %d %d %d %d %d",
-                sequence, left[0], left[1], right[0], right[1], keys, leftTrigger, rightTrigger);
+        return String.format(Locale.US, "VJ3 %d %d %d %d %d %d %d %d %s",
+                sequence, left[0], left[1], right[0], right[1], keys, leftTrigger, rightTrigger, id);
+    }
+
+    /** Everything released. */
+    private String release(long sequence) {
+        return "VJ3 " + sequence + " 0 0 0 0 0 0 0 " + id;
     }
 
     /** Adds a movement of the phone to the position of a stick, returns {angle, strength}. */
