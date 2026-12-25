@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
         bindStick("L", R.id.left_stick, R.id.left_readout, sender::setLeft);
         bindStick("R", R.id.right_stick, R.id.right_readout, sender::setRight);
         bindButtons();
+        this.<DpadView>findViewById(R.id.dpad).setOnDirectionListener(sender::setKey);
         bindConnection();
     }
 
@@ -81,7 +82,9 @@ public class MainActivity extends Activity {
         View root = findViewById(android.R.id.content);
         for (GamepadSender.Key key : GamepadSender.Key.values()) {
             GamepadButton button = root.findViewWithTag(key.name());
-            button.setOnPressListener(down -> sender.setKey(key, down));
+            if (button != null) { // the directions belong to the D-pad
+                button.setOnPressListener(down -> sender.setKey(key, down));
+            }
         }
     }
 

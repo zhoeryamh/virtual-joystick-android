@@ -22,6 +22,8 @@ public class GamepadButton extends TextView {
     private static final int COLOR_PRESSED = Color.GRAY;
 
     private final GradientDrawable shape = new GradientDrawable();
+    private final OwnFinger finger = new OwnFinger();
+    private boolean down;
     private OnPressListener listener;
 
     public GamepadButton(Context context, AttributeSet attrs) {
@@ -39,22 +41,18 @@ public class GamepadButton extends TextView {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                press(true);
-                break;
-            case MotionEvent.ACTION_UP:
-                press(false);
-                performClick();
-                break;
-            case MotionEvent.ACTION_CANCEL:
-                press(false);
-                break;
+        press(finger.indexIn(this, event) >= 0);
+        if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+            performClick();
         }
         return true;
     }
 
-    private void press(boolean down) {
+    private void press(boolean pressed) {
+        if (pressed == down) {
+            return;
+        }
+        down = pressed;
         shape.setColor(down ? COLOR_PRESSED : COLOR_RELEASED);
         if (listener != null) {
             listener.onPress(down);

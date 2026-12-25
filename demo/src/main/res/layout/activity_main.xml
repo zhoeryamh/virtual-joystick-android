@@ -82,16 +82,19 @@
             android:layout_weight="1"
             android:baselineAligned="false">
 
-            <!-- Left joystick, level with the right one -->
+            <!-- D-pad above the left joystick -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="2"
                 android:orientation="vertical">
 
-                <Space
-                    android:layout_width="match_parent"
-                    android:layout_height="156dp" />
+                <io.github.controlwear.virtual.joystick.demo.DpadView
+                    android:id="@+id/dpad"
+                    android:layout_width="148dp"
+                    android:layout_height="148dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="8dp" />
 
                 <io.github.controlwear.virtual.joystick.android.JoystickView
                     android:id="@+id/left_stick"
