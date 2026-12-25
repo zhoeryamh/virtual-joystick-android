@@ -3,16 +3,24 @@ package io.github.controlwear.virtual.joystick.demo;
 import android.os.SystemClock;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * Sends the state of the joysticks and buttons to the receiver over UDP, about 60 times per second.
- * The receiver answers with the vibration asked by the game.
+ * Sends the state of the joysticks and buttons to the receiver about 60 times per second, over UDP
+ * on Wi-Fi, or over TCP through a USB cable. The receiver answers with the vibration asked by the
+ * game.
+ * <p>
+ * Over USB, "adb reverse" (run by the receiver) takes the connection from the phone to the PC, and
+ * every message ends with a new line.
  * <p>
  * Packet sent: "VJ3 sequence leftAngle leftStrength rightAngle rightStrength buttons
  * leftTrigger rightTrigger", the triggers being the analog part, from 0 to 255
@@ -27,6 +35,9 @@ class GamepadSender {
     /** The vibration stops if the receiver is silent for this long. */
     private static final int VIBRATION_TIMEOUT = 400; // in milliseconds
 
+    /** Over USB, the wait before looking for the receiver again. */
+    private static final int RETRY_DELAY = 500; // in milliseconds
+
     /** A tap is reported for at least this long, so it is not lost between two packets. */
     private static final int MIN_PRESS = 50; // in milliseconds
 
@@ -37,8 +48,11 @@ class GamepadSender {
         /** Called from the sending thread. */
         void onError(Exception e);
 
-        /** Called from the receiving thread, with motor speeds from 0 to 255. */
+        /** Called from a background thread, with motor speeds from 0 to 255. */
         void onVibration(int largeMotor, int smallMotor);
+
+        /** Over USB only, called from the sending thread when the receiver starts or stops answering. */
+        void onUsbConnection(boolean connected);
     }
 
     private int leftAngle, leftStrength, rightAngle, rightStrength;
@@ -83,8 +97,16 @@ class GamepadSender {
     }
 
     void start(String host, Listener listener) {
+        start(() -> send(host, listener));
+    }
+
+    void startUsb(Listener listener) {
+        start(() -> sendUsb(listener));
+    }
+
+    private void start(Runnable sending) {
         stop();
-        thread = new Thread(() -> send(host, listener), "gamepad-sender");
+        thread = new Thread(sending, "gamepad-sender");
         thread.start();
     }
 
@@ -116,6 +138,73 @@ class GamepadSender {
         }
     }
 
+    private void sendUsb(Listener listener) {
+        long sequence = 0;
+        boolean connected = false;
+        try {
+            while (!Thread.currentThread().isInterrupted()) {
+                try (Socket socket = new Socket()) {
+                    // the phone end of "adb reverse"
+                    socket.connect(new InetSocketAddress("127.0.0.1", PORT), RETRY_DELAY);
+                    socket.setTcpNoDelay(true);
+                    InputStream in = socket.getInputStream();
+                    OutputStream out = socket.getOutputStream();
+                    StringBuilder line = new StringBuilder();
+                    long lastReply = SystemClock.uptimeMillis();
+
+                    while (!Thread.currentThread().isInterrupted()) {
+                        write(out, packet(sequence++));
+                        while (in.available() > 0) {
+                            int next = in.read();
+                            if (next != '\n') {
+                                line.append((char) next);
+                                continue;
+                            }
+                            if (readVibration(line.toString(), listener)) {
+                                lastReply = SystemClock.uptimeMillis();
+                                if (!connected) {
+                                    connected = true;
+                                    listener.onUsbConnection(true);
+                                }
+                            }
+                            line.setLength(0);
+                        }
+                        // without a receiver, adb accepts the connection and closes it right away
+                        if (SystemClock.uptimeMillis() - lastReply > VIBRATION_TIMEOUT) {
+                            listener.onVibration(0, 0);
+                        }
+                        try {
+                            Thread.sleep(INTERVAL);
+                        } catch (InterruptedException e) {
+                            // stop() was called, leave the receiver with everything released
+                            write(out, "VJ3 " + sequence + " 0 0 0 0 0 0 0");
+                            return;
+                        }
+                    }
+                } catch (IOException e) {
+                    // no cable or no receiver yet, or it went away
+                }
+
+                listener.onVibration(0, 0);
+                if (connected && !Thread.currentThread().isInterrupted()) {
+                    connected = false;
+                    listener.onUsbConnection(false);
+                }
+                try {
+                    Thread.sleep(RETRY_DELAY);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        } finally {
+            listener.onVibration(0, 0);
+        }
+    }
+
+    private static void write(OutputStream out, String text) throws IOException {
+        out.write((text + "\n").getBytes(StandardCharsets.US_ASCII));
+    }
+
     private static void receive(DatagramSocket socket, InetAddress receiver, Listener listener) {
         DatagramPacket packet = new DatagramPacket(new byte[32], 32);
         try {
@@ -131,17 +220,28 @@ class GamepadSender {
                 if (!packet.getAddress().equals(receiver)) {
                     continue;
                 }
-                String[] parts = new String(packet.getData(), 0, packet.getLength(),
-                        StandardCharsets.US_ASCII).split(" ");
-                if (parts.length == 3 && parts[0].equals("VJR")) {
-                    listener.onVibration(motorSpeed(parts[1]), motorSpeed(parts[2]));
-                }
+                readVibration(new String(packet.getData(), 0, packet.getLength(),
+                        StandardCharsets.US_ASCII), listener);
             }
-        } catch (IOException | NumberFormatException e) {
-            // the socket was closed, or this is not our receiver
+        } catch (IOException e) {
+            // the socket was closed
         } finally {
             listener.onVibration(0, 0);
         }
+    }
+
+    /** Passes on the vibration of a "VJR" message, returns false for anything else. */
+    private static boolean readVibration(String message, Listener listener) {
+        String[] parts = message.split(" ");
+        if (parts.length != 3 || !parts[0].equals("VJR")) {
+            return false;
+        }
+        try {
+            listener.onVibration(motorSpeed(parts[1]), motorSpeed(parts[2]));
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        return true;
     }
 
     private static int motorSpeed(String text) {

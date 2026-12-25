@@ -18,14 +18,16 @@ public class MainActivity extends Activity {
     private static final int LOOP_INTERVAL = 16;
 
     private static final String PREF_HOST = "host";
+    private static final String PREF_USB = "usb";
 
     private final GamepadSender sender = new GamepadSender();
     private boolean sending;
+    private boolean usb;
     private Rumble rumble;
     private MotionControls motion;
     private Button steeringButton, pedalsButton, aimButton;
     private EditText host;
-    private Button connect;
+    private Button link, connect;
     private TextView status;
 
     @Override
@@ -98,21 +100,37 @@ public class MainActivity extends Activity {
 
     private void bindConnection() {
         host = findViewById(R.id.host);
+        link = findViewById(R.id.link);
         connect = findViewById(R.id.connect);
         status = findViewById(R.id.status);
 
-        host.setText(getPreferences(MODE_PRIVATE).getString(PREF_HOST, ""));
+        SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        host.setText(preferences.getString(PREF_HOST, ""));
+        usb = preferences.getBoolean(PREF_USB, false);
+        showLink();
+        link.setOnClickListener(view -> {
+            usb = !usb;
+            preferences.edit().putBoolean(PREF_USB, usb).apply();
+            status.setText("");
+            showLink();
+        });
         connect.setOnClickListener(view -> {
             if (sending) {
                 stopSending("Stopped");
-            } else if (host.getText().length() == 0) {
+            } else if (!usb && host.getText().length() == 0) {
                 status.setText("Enter the PC IP address");
             } else {
-                SharedPreferences.Editor editor = getPreferences(MODE_PRIVATE).edit();
-                editor.putString(PREF_HOST, host.getText().toString()).apply();
+                preferences.edit().putString(PREF_HOST, host.getText().toString()).apply();
                 startSending();
             }
         });
+    }
+
+    /** The address is only needed over Wi-Fi, and neither can change while connected. */
+    private void showLink() {
+        link.setText(usb ? "USB" : "Wi-Fi");
+        link.setEnabled(!sending);
+        host.setEnabled(!sending && !usb);
     }
 
     private void bindMotion() {
@@ -185,10 +203,10 @@ public class MainActivity extends Activity {
     private void startSending() {
         String address = host.getText().toString();
         sending = true;
-        host.setEnabled(false);
+        showLink();
         connect.setText("Disconnect");
-        status.setText("Sending to " + address);
-        sender.start(address, new GamepadSender.Listener() {
+        status.setText(usb ? "Waiting for the PC" : "Sending to " + address);
+        GamepadSender.Listener listener = new GamepadSender.Listener() {
             @Override
             public void onError(Exception e) {
                 runOnUiThread(() -> stopSending("Cannot send: " + e.getMessage()));
@@ -198,13 +216,27 @@ public class MainActivity extends Activity {
             public void onVibration(int largeMotor, int smallMotor) {
                 rumble.set(largeMotor, smallMotor);
             }
-        });
+
+            @Override
+            public void onUsbConnection(boolean connected) {
+                runOnUiThread(() -> {
+                    if (sending) { // may arrive after Disconnect
+                        status.setText(connected ? "Sending over USB" : "Waiting for the PC");
+                    }
+                });
+            }
+        };
+        if (usb) {
+            sender.startUsb(listener);
+        } else {
+            sender.start(address, listener);
+        }
     }
 
     private void stopSending(String message) {
         sender.stop();
         sending = false;
-        host.setEnabled(true);
+        showLink();
         connect.setText("Connect");
         status.setText(message);
     }
