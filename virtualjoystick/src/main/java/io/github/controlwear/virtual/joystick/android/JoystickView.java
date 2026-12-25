@@ -67,6 +67,11 @@ public class JoystickView extends View
     private static final int MOVE_TOLERANCE = 10;
 
     /**
+     * Value of mPointerId when no finger is holding the button
+     */
+    private static final int NO_POINTER = -1;
+
+    /**
      * Default color for button
      */
     private static final int DEFAULT_COLOR_BUTTON = Color.BLACK;
@@ -221,6 +226,13 @@ public class JoystickView extends View
      * - zero for both axes
      */
     private int mButtonDirection = 0;
+
+
+    /**
+     * Id of the finger which moves the button. Android can deliver other fingers to this view,
+     * for example one landing on an empty area next to it, they must not move the button.
+     */
+    private int mPointerId = NO_POINTER;
 
 
     /*
@@ -418,6 +430,7 @@ public class JoystickView extends View
     @Override
     protected void onDetachedFromWindow() {
         mThread.interrupt();
+        mPointerId = NO_POINTER;
         mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
         if (mAutoReCenterButton) {
             resetButtonPosition();
@@ -433,27 +446,70 @@ public class JoystickView extends View
 
     /**
      * Handle touch screen motion event. Move the button according to the
-     * finger coordinate and detect longPress by multiple pointers only.
+     * coordinate of the finger which took hold of it, and detect longPress by multiple
+     * pointers only.
      *
      * @param event The motion event.
      * @return True if the event was handled, false otherwise.
      */
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        boolean pressed = false;
+        boolean released = false;
+        int pointerId = mPointerId;
+
+        // follow which finger holds the button, also while disabled
+        switch (action) {
+            case MotionEvent.ACTION_DOWN:
+                mPointerId = pointerId = event.getPointerId(0);
+                pressed = true;
+                break;
+
+            case MotionEvent.ACTION_POINTER_DOWN: {
+                // a new finger can take a free button, but only if it is on this view
+                int index = event.getActionIndex();
+                if (mPointerId == NO_POINTER && isOnView(event.getX(index), event.getY(index))) {
+                    mPointerId = pointerId = event.getPointerId(index);
+                    pressed = true;
+                }
+                break;
+            }
+
+            case MotionEvent.ACTION_POINTER_UP:
+                if (event.getPointerId(event.getActionIndex()) == mPointerId) {
+                    mPointerId = NO_POINTER;
+                    released = true;
+                }
+                break;
+
+            // ACTION_CANCEL means the system or a parent view took over the gesture, no ACTION_UP follows
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                released = mPointerId != NO_POINTER;
+                mPointerId = NO_POINTER;
+                break;
+        }
+
         // if disabled we don't move the
         if (!mEnabled) {
             return true;
         }
 
+        detectMultipleLongPress(event);
+
+        // none of the fingers in this event is holding the button
+        int pointerIndex = event.findPointerIndex(pointerId);
+        if (pointerIndex < 0) {
+            return true;
+        }
 
         // to move the button according to the finger coordinate
         // (or limited to one axe according to direction option
-        mPosY = mButtonDirection < 0 ? mCenterY : (int) event.getY(); // direction negative is horizontal axe
-        mPosX = mButtonDirection > 0 ? mCenterX : (int) event.getX(); // direction positive is vertical axe
+        mPosY = mButtonDirection < 0 ? mCenterY : (int) event.getY(pointerIndex); // direction negative is horizontal axe
+        mPosX = mButtonDirection > 0 ? mCenterX : (int) event.getX(pointerIndex); // direction positive is vertical axe
 
-        // ACTION_CANCEL means the system or a parent view took over the gesture, no ACTION_UP follows
-        if (event.getAction() == MotionEvent.ACTION_UP
-                || event.getAction() == MotionEvent.ACTION_CANCEL) {
+        if (released) {
 
             // stop listener because the finger left the touch screen
             mThread.interrupt();
@@ -471,7 +527,7 @@ public class JoystickView extends View
             // later only after processing new position X and Y otherwise it could be above the border limit
         }
 
-        if (event.getAction() == MotionEvent.ACTION_DOWN) {
+        if (pressed) {
             if (mThread != null && mThread.isAlive()) {
                 mThread.interrupt();
             }
@@ -481,51 +537,18 @@ public class JoystickView extends View
 
             if (mCallback != null)
                 mCallback.onMove(getAngle(), getStrength());
+
+            // when the button is taken we update the center (if set to auto-defined center)
+            if (!mFixedCenter) {
+                mCenterX = mPosX;
+                mCenterY = mPosY;
+            }
         }
 
-        // handle first touch and long press with multiple touch only
-        switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                // when the first touch occurs we update the center (if set to auto-defined center)
-                if (!mFixedCenter) {
-                    mCenterX = mPosX;
-                    mCenterY = mPosY;
-                }
-                break;
-
-            case MotionEvent.ACTION_POINTER_DOWN: {
-                // when the second finger touch
-                if (event.getPointerCount() == 2) {
-                    mHandlerMultipleLongPress.postDelayed(mRunnableMultipleLongPress, ViewConfiguration.getLongPressTimeout()*2);
-                    mMoveTolerance = MOVE_TOLERANCE;
-                }
-                break;
-            }
-
-            case MotionEvent.ACTION_MOVE:
-                // sending stopped if the view was disabled then enabled again while held
-                if (!mThread.isAlive() || mThread.isInterrupted()) {
-                    mThread = new Thread(this);
-                    mThread.start();
-                }
-
-                mMoveTolerance--;
-                if (mMoveTolerance == 0) {
-                    mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
-                }
-                break;
-
-            case MotionEvent.ACTION_POINTER_UP: {
-                // when the last multiple touch is released
-                if (event.getPointerCount() == 2) {
-                    mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
-                }
-                break;
-            }
-
-            case MotionEvent.ACTION_CANCEL:
-                mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
-                break;
+        // sending stopped if the view was disabled then enabled again while held
+        if (action == MotionEvent.ACTION_MOVE && (!mThread.isAlive() || mThread.isInterrupted())) {
+            mThread = new Thread(this);
+            mThread.start();
         }
 
         double abs = Math.sqrt((mPosX - mCenterX) * (mPosX - mCenterX)
@@ -549,6 +572,49 @@ public class JoystickView extends View
         invalidate();
 
         return true;
+    }
+
+
+    /**
+     * Start or cancel the long press by multiple pointers.
+     *
+     * @param event The motion event.
+     */
+    private void detectMultipleLongPress(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_POINTER_DOWN: {
+                // when the second finger touch
+                if (event.getPointerCount() == 2) {
+                    mHandlerMultipleLongPress.postDelayed(mRunnableMultipleLongPress, ViewConfiguration.getLongPressTimeout()*2);
+                    mMoveTolerance = MOVE_TOLERANCE;
+                }
+                break;
+            }
+
+            case MotionEvent.ACTION_MOVE:
+                mMoveTolerance--;
+                if (mMoveTolerance == 0) {
+                    mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
+                }
+                break;
+
+            case MotionEvent.ACTION_POINTER_UP: {
+                // when the last multiple touch is released
+                if (event.getPointerCount() == 2) {
+                    mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
+                }
+                break;
+            }
+
+            case MotionEvent.ACTION_CANCEL:
+                mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
+                break;
+        }
+    }
+
+
+    private boolean isOnView(float x, float y) {
+        return x >= 0 && x < getWidth() && y >= 0 && y < getHeight();
     }
 
 
