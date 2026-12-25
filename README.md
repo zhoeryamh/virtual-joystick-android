@@ -1,14 +1,109 @@
 # virtual-joystick-android
 
-**v1.10.1** _(New version - [support custom images](#image), button & background size, limited direction, normalized coordinate, alpha border)_
+Use an Android phone as a game controller for a Windows PC, or add an on-screen joystick to your
+own Android app.
 
-_I created this very simple library as a learning process and I have been inspired by this project [JoystickView](https://github.com/zerokol/JoystickView) (the author is a genius!)_
+This is a fork of [controlwear/virtual-joystick-android](https://github.com/controlwear/virtual-joystick-android),
+a joystick view library for Android. The fork updates its build, fixes touch bugs and adds a
+controller app, **Virtual Joystick**.
 
-This library provides a very simple and **ready-to-use** custom view which emulates a joystick for Android.
+- [The controller app](#the-controller-app): [features](#features), [requirements](#requirements), [setup](#setup)
+- [The joystick library](#the-joystick-library)
+- [Building from source](#building-from-source)
+- [Credits](#credits) and [license](#license)
 
-![Alt text](/misc/virtual-joystick-android.png?raw=true "Double Joystick with custom size and colors")
+## The controller app
 
-### Gist
+The app sends its controls to
+[virtual-joystick-receiver](https://github.com/zhoeryamh/virtual-joystick-receiver), which runs on
+the PC and shows each phone to games as an Xbox 360 controller.
+
+### Features
+
+**Controls**
+- Two analog sticks, with L3 and R3
+- D-pad with diagonals, which the thumb can slide around
+- A, B, X, Y, LB, RB, LT, RT, Back and Start
+- Many fingers at once. Each control follows only the finger that took hold of it, so a stray
+  touch does not move a stick
+
+**Motion**, each switched on separately and depending on the sensors of the phone
+- **Tilt steering:** turn the phone like a steering wheel to move the left stick
+- **Tilt pedals:** tilt the top of the screen away for RT or towards you for LT, pressed further
+  the more you tilt
+- **Gyro aim:** turn the phone to move the right stick. With tilt steering on, only turning around
+  the upright axis of the screen aims sideways; with tilt pedals on, aim moves left and right only
+
+For steering and pedals, the way you hold the phone when switching them on is the centre. Switch
+off and on again to set a new one.
+
+**Feedback and connection**
+- Vibration from the game, its strength imitated by pulsing the phone's motor
+- Wi-Fi or USB cable
+- Up to four phones at once, each shown its player number
+- A phone that drops out gets the same player back
+- The PC address is remembered, the screen stays on, and everything is released when you leave
+  the app
+
+### Requirements
+
+- Android 5.0 (Lollipop) or later. Tested on an ASUS ROG Phone 7 with Android 15
+- A Windows PC running the
+  [receiver](https://github.com/zhoeryamh/virtual-joystick-receiver#requirements), which needs the
+  ViGEmBus driver
+- For Wi-Fi: the phone and the PC on the same network
+- For USB: a data cable, **USB debugging** turned on, and `adb` on the PC
+
+The app and the receiver should have the same version number.
+
+### Setup
+
+1. On the PC, set up the receiver as its
+   [README](https://github.com/zhoeryamh/virtual-joystick-receiver#setup) describes, and start it.
+2. On the phone, download the APK from the
+   [latest release](https://github.com/zhoeryamh/virtual-joystick-android/releases/latest), open
+   it, and allow installation from that source when Android asks.
+3. Connect:
+   - **Wi-Fi:** type the address the receiver shows and tap **Connect**.
+   - **USB:** turn on USB debugging, plug the phone into the PC and allow debugging. Tap **Wi-Fi**
+     so that it shows **USB**, then tap **Connect**.
+4. The app shows your player number once the receiver answers.
+
+On ROG phones, add the app to Armoury Crate to map the AirTriggers onto the on-screen buttons.
+
+The release APK is a debug build, signed with a debug key. A build signed with another key will
+not install over it, so uninstall the app first.
+
+## The joystick library
+
+A simple, **ready-to-use** custom view which emulates a joystick.
+
+![Two joysticks of different sizes and colors](/misc/virtual-joystick-android.png?raw=true "Double Joystick with custom size and colors")
+
+This fork is not published to a Maven repository. The `io.github.controlwear:virtualjoystick`
+artifact comes from the original project and does not have the changes below. To use this version,
+copy the `virtualjoystick` folder into your project and add:
+
+```groovy
+// settings.gradle
+include ':virtualjoystick'
+
+// build.gradle of your app
+dependencies {
+    implementation project(':virtualjoystick')
+}
+```
+
+The minimum API level is 21.
+
+### Changes from the original
+- Gradle 8.9, Android Gradle plugin 8.6.1, compileSdk 35, and minSdk raised from 16 to 21
+- The button follows only the finger that took hold of it
+- `onMove` stops being called when a touch is cancelled, the view is detached, or the view is
+  disabled while held
+- JCenter and Bintray publishing removed
+
+#### Gist
 Here is a very simple snippets to use it. Just set the `onMoveListener` to retrieve its angle and strength.
 
 ```java
@@ -37,7 +132,7 @@ By default the **refresh rate** to get the data is **20/sec (every 50ms)**. If y
 joystick.setOnMoveListener(new JoystickView.OnMoveListener() { ... }, 17); // around 60/sec
 ```
 
-### Attributes
+#### Attributes
 
 You can customize the joystick according to these attributes `JV_buttonImage`, `JV_buttonColor`, `JV_buttonSizeRatio`, `JV_borderColor`, `JV_borderAlpha`, `JV_borderWidth`, `JV_backgroundColor`, `JV_backgroundSizeRatio`, `JV_fixedCenter`, `JV_autoReCenterButton`, `JV_buttonStickToBorder`, `JV_enabled` and `JV_buttonDirection`
 
@@ -56,7 +151,7 @@ Here is an example for your layout resources:
     custom:JV_borderWidth="4dp"
     custom:JV_fixedCenter="false"/>
 ```
-#### Image
+##### Image
 If you want a more customized joystick, you can use `JV_buttonImage` and the regular `background` attributes to specify drawables. The images will be automatically resized.
 
 ```xml
@@ -70,11 +165,11 @@ If you want a more customized joystick, you can use `JV_buttonImage` and the reg
 
 ![Alt text](/misc/android-virtual-joystick-custom-image.png?raw=true "Left joystick with custom image")
 
-#### SizeRatio
+##### SizeRatio
 We can change the default size of the button and background.
 The size is calculated as a percentage of the total width/height.
 
-By default, the button is 25% (0.25) and the background 75% (0.25), as the first screenshot above.
+By default, the button is 25% (0.25) and the background 75% (0.75), as the first screenshot above.
 
 If the total (background + button) is above 1.0, the button will probably be a bit cut when on the border.
 
@@ -92,7 +187,7 @@ joystick.setButtonSizeRatio(0.1);
 
 _The background size is not working for a custom picture._
 
-#### FixedCenter or Not? (and auto re-center)
+##### FixedCenter or Not? (and auto re-center)
 If you don’t set up this parameter, it will be FixedCenter by default, which is the regular behavior.
 
 However, sometimes, it is convenient to have an auto-defined center which will be defined each time you touch down the screen with your finger (center position will be limited inside the JoystickView’s width/height).
@@ -109,14 +204,14 @@ joystick.setAutoReCenterButton(false);
 ```
 _(The behavior is a bit weird if we set remove both the FixedCenter and the AutoReCenter.)_
 
-#### Enabled
+##### Enabled
 By default the joystick is enabled (set to True), but you can disable it either in xml or Java. Then, the button will stop moving and `onMove()` won’t be called anymore.
 ```java
 joystick.setEnabled(false); // disabled the joystick
 joystick.isEnabled(); // return enabled state
 ```
 
-#### ButtonDirection
+##### ButtonDirection
 By default the button can move in both direction X,Y (regular behavior), but we can limit the movement through one axe horizontal or vertical.
 ```xml
 <...
@@ -133,7 +228,7 @@ We can also set this option in the Java file by setting an integer value:
 joystick.setButtonDirection(1); // vertical
 ```
 
-### Wearable
+#### Wearable
 If you use this library in Wearable app, you will probably disable the Swipe-To-Dismiss Gesture and implement the Long Press to Dismiss Pattern, which could be a problem for a Joystick Pattern (because we usually let the user touch the joystick as long as she/he wants), in that case you can set another convenient listener: `OnMultipleLongPressListener` which will be invoked only with multiple pointers (at least two fingers) instead of one.
 ```java
 joystick.setOnMultiLongPressListener(new JoystickView.OnMultipleLongPressListener() {
@@ -143,52 +238,55 @@ joystick.setOnMultiLongPressListener(new JoystickView.OnMultipleLongPressListene
     }
 });
 ```
-Or better, if you just want a simple Joystick (and few other cool stuff) as a controller for your mobile app you can use the following related project ;)
 
-## Demo
-For those who want more than just a snippet, here is the demo :
-- [Basic two joysticks ](https://github.com/controlwear/virtual-joystick-demo) (similar to screenshot)
+## Building from source
 
-If you want to add your project here, go ahead :)
+You need JDK 17 or 21 and Android SDK platform 35. Set `JAVA_HOME` and `ANDROID_HOME`, then run
+(`gradlew.bat` on Windows):
 
-## Required
-Minimum API level is 21 (Android 5.0 - Lollipop).
-
-## Build
-You need JDK 17 or 21 and Android SDK platform 35. Set `JAVA_HOME` and `ANDROID_HOME`, then run:
 ```
+./gradlew :demo:installDebug                 # install the app on a connected phone
+./gradlew :demo:assembleDebug                # or only build demo/build/outputs/apk/debug/demo-debug.apk
+./gradlew :demo:testDebugUnitTest            # test the app
 ./gradlew :virtualjoystick:assembleRelease   # the library (AAR)
-./gradlew :demo:installDebug                 # install the two-joystick demo on a connected device
 ```
 
-## Download
-### Gradle
-```java
-compile 'io.github.controlwear:virtualjoystick:1.10.1'
-```
+The app is the `demo` module, the library the `virtualjoystick` module.
 
 ## Contributing
-If you would like to contribute code, you can do so through GitHub by forking the repository and sending a pull request.
-When submitting code, please make every effort to follow existing conventions and style in order to keep the code as readable as possible.
 
-## License
-```
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+If you would like to contribute code, fork the repository and send a pull request. Please follow
+the existing conventions and style, to keep the code as readable as possible.
 
-   http://www.apache.org/licenses/LICENSE-2.0
+## Credits
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-```
+### Original library
 
-## Authors
+The joystick view is [controlwear/virtual-joystick-android](https://github.com/controlwear/virtual-joystick-android),
+created by Damien Brun. In the author's words: _"I created this very simple library as a learning
+process and I have been inspired by this project
+[JoystickView](https://github.com/zerokol/JoystickView) (the author is a genius!)"_
+
+### Original authors
 
 **virtual-joystick-android** is an open source project created by <a href="https://github.com/makowildcat" class="user-mention">@makowildcat</a> (mostly spare time) and partially funded by [Black Artick](http://blackartick.com/) and [NSERC](http://www.nserc-crsng.gc.ca/index_eng.asp).
 
 Also, thanks to <a href="https://github.com/Bernix01" class="user-mention">Bernix01</a>, <a href="https://github.com/teancake" class="user-mention">teancake</a>, <a href="https://github.com/Spettacolo83" class="user-mention">Spettacolo83</a>, <a href="https://github.com/djjaysmith" class="user-mention">djjaysmith</a>, <a href="https://github.com/jaybkim1" class="user-mention">jaybkim1</a>, <a href="https://github.com/sikrinick" class="user-mention">sikrinick</a>, <a href="https://github.com/AlexandrDavydov" class="user-mention">AlexandrDavydov</a>, <a href="https://github.com/indrek-koue" class="user-mention">indrek-koue</a>, <a href="https://github.com/QitmentX7" class="user-mention">QitmentX7</a>, <a href="https://github.com/esplemea" class="user-mention">esplemea</a>, <a href="https://github.com/FenixGit" class="user-mention">FenixGit</a>, <a href="https://github.com/AlexanderShniperson" class="user-mention">AlexanderShniperson</a>
 and <a href="https://github.com/GijsGoudzwaard" class="user-mention">GijsGoudzwaard</a> for contributing.
+
+### Libraries and tools
+
+The app uses the joystick library above and Android's own APIs, with no other third-party library.
+
+| Used for | Project | License |
+|---|---|---|
+| Building | [Gradle](https://gradle.org/) 8.9 | Apache 2.0 |
+| Building | [Android Gradle plugin](https://developer.android.com/build) 8.6.1 | Apache 2.0 |
+| Tests only | [JUnit](https://junit.org/junit4/) 4.13.2 | Eclipse Public License 1.0 |
+
+The libraries of the PC side are listed in the
+[receiver's credits](https://github.com/zhoeryamh/virtual-joystick-receiver#credits).
+
+## License
+
+Apache License 2.0, as the original project. See [LICENSE](LICENSE).
