@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
 
     private final GamepadSender sender = new GamepadSender();
     private boolean sending;
+    private Rumble rumble;
     private EditText host;
     private Button connect;
     private TextView status;
@@ -30,6 +31,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(R.layout.activity_main);
+        rumble = new Rumble(this);
 
         bindStick("L", R.id.left_stick, R.id.left_readout, sender::setLeft);
         bindStick("R", R.id.right_stick, R.id.right_readout, sender::setRight);
@@ -63,6 +65,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         sender.stop();
+        rumble.stop();
         super.onPause();
     }
 
@@ -113,7 +116,17 @@ public class MainActivity extends Activity {
         host.setEnabled(false);
         connect.setText("Disconnect");
         status.setText("Sending to " + address);
-        sender.start(address, e -> runOnUiThread(() -> stopSending("Cannot send: " + e.getMessage())));
+        sender.start(address, new GamepadSender.Listener() {
+            @Override
+            public void onError(Exception e) {
+                runOnUiThread(() -> stopSending("Cannot send: " + e.getMessage()));
+            }
+
+            @Override
+            public void onVibration(int largeMotor, int smallMotor) {
+                rumble.set(largeMotor, smallMotor);
+            }
+        });
     }
 
     private void stopSending(String message) {
