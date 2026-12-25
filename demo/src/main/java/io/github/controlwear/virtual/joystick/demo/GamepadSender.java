@@ -14,7 +14,8 @@ import java.util.Locale;
  * Sends the state of the joysticks and buttons to the receiver over UDP, about 60 times per second.
  * The receiver answers with the vibration asked by the game.
  * <p>
- * Packet sent: "VJ2 sequence leftAngle leftStrength rightAngle rightStrength buttons"
+ * Packet sent: "VJ3 sequence leftAngle leftStrength rightAngle rightStrength buttons
+ * leftTrigger rightTrigger", the triggers being the analog part, from 0 to 255
  * <p>
  * Packet received: "VJR largeMotor smallMotor", repeated while the receiver is running
  */
@@ -42,6 +43,8 @@ class GamepadSender {
 
     private int leftAngle, leftStrength, rightAngle, rightStrength;
     private int heldKeys;
+    private int tilt; // steering from the sensor, -100 to 100
+    private int leftTrigger, rightTrigger; // from the sensor, the LT and RT keys come on top
     private final long[] reportUntil = new long[Key.values().length];
     private Thread thread;
 
@@ -53,6 +56,15 @@ class GamepadSender {
     synchronized void setRight(int angle, int strength) {
         rightAngle = angle;
         rightStrength = strength;
+    }
+
+    synchronized void setTilt(int percent) {
+        tilt = percent;
+    }
+
+    synchronized void setTriggers(int left, int right) {
+        leftTrigger = left;
+        rightTrigger = right;
     }
 
     synchronized void setKey(Key key, boolean down) {
@@ -92,7 +104,7 @@ class GamepadSender {
                 // stop() was called
             }
             // leave the receiver with everything released
-            send(socket, address, "VJ2 " + sequence + " 0 0 0 0 0");
+            send(socket, address, "VJ3 " + sequence + " 0 0 0 0 0 0 0");
         } catch (IOException e) {
             listener.onError(e);
         }
@@ -138,8 +150,19 @@ class GamepadSender {
                 keys |= 1 << i;
             }
         }
-        return String.format(Locale.US, "VJ2 %d %d %d %d %d %d",
-                sequence, leftAngle, leftStrength, rightAngle, rightStrength, keys);
+        int[] left = addTilt(leftAngle, leftStrength, tilt);
+        return String.format(Locale.US, "VJ3 %d %d %d %d %d %d %d %d",
+                sequence, left[0], left[1], rightAngle, rightStrength, keys, leftTrigger, rightTrigger);
+    }
+
+    /** Adds the steering to the horizontal axis of a stick, returns {angle, strength}. */
+    static int[] addTilt(int angle, int strength, int tilt) {
+        double x = Math.cos(Math.toRadians(angle)) * strength + tilt;
+        double y = Math.sin(Math.toRadians(angle)) * strength;
+        x = Math.max(-100, Math.min(100, x));
+        int newStrength = (int) Math.min(100, Math.round(Math.hypot(x, y)));
+        int newAngle = newStrength == 0 ? 0 : (int) ((Math.round(Math.toDegrees(Math.atan2(y, x))) + 360) % 360);
+        return new int[]{newAngle, newStrength};
     }
 
     private static void send(DatagramSocket socket, InetAddress address, String text) throws IOException {

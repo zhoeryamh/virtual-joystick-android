@@ -22,6 +22,8 @@ public class MainActivity extends Activity {
     private final GamepadSender sender = new GamepadSender();
     private boolean sending;
     private Rumble rumble;
+    private TiltControls tilt;
+    private Button steeringButton, pedalsButton;
     private EditText host;
     private Button connect;
     private TextView status;
@@ -38,6 +40,7 @@ public class MainActivity extends Activity {
         bindButtons();
         this.<DpadView>findViewById(R.id.dpad).setOnDirectionListener(sender::setKey);
         bindConnection();
+        bindTilt();
     }
 
     @Override
@@ -57,6 +60,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        tilt.resume();
         if (sending) {
             startSending();
         }
@@ -66,6 +70,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         sender.stop();
         rumble.stop();
+        tilt.pause();
         super.onPause();
     }
 
@@ -108,6 +113,55 @@ public class MainActivity extends Activity {
                 startSending();
             }
         });
+    }
+
+    private void bindTilt() {
+        steeringButton = findViewById(R.id.tilt_steering);
+        pedalsButton = findViewById(R.id.tilt_pedals);
+        tilt = new TiltControls(this, new TiltControls.Listener() {
+            @Override
+            public void onSteer(int percent) {
+                sender.setTilt(percent);
+                showSteering(percent);
+            }
+
+            @Override
+            public void onPedals(int leftTrigger, int rightTrigger) {
+                sender.setTriggers(leftTrigger, rightTrigger);
+                showPedals(leftTrigger, rightTrigger);
+            }
+        });
+        steeringButton.setEnabled(tilt.isAvailable());
+        pedalsButton.setEnabled(tilt.isAvailable());
+        steeringButton.setOnClickListener(view -> tilt.setSteeringOn(!tilt.isSteeringOn()));
+        pedalsButton.setOnClickListener(view -> tilt.setPedalsOn(!tilt.isPedalsOn()));
+        showSteering(0);
+        showPedals(0, 0);
+    }
+
+    private void showSteering(int percent) {
+        String text = "Tilt steering: off";
+        if (tilt.isSteeringOn()) {
+            String side = percent < 0 ? "left " : percent > 0 ? "right " : "";
+            text = "Steering: " + side + Math.abs(percent) + "%";
+        }
+        show(steeringButton, text);
+    }
+
+    private void showPedals(int leftTrigger, int rightTrigger) {
+        String text = "Tilt pedals: off";
+        if (tilt.isPedalsOn()) {
+            String trigger = leftTrigger > 0 ? "LT " : rightTrigger > 0 ? "RT " : "";
+            text = "Pedals: " + trigger + Math.max(leftTrigger, rightTrigger) * 100 / 255 + "%";
+        }
+        show(pedalsButton, text);
+    }
+
+    private static void show(Button button, String text) {
+        // the sensor reports often, only redraw on a change
+        if (!text.contentEquals(button.getText())) {
+            button.setText(text);
+        }
     }
 
     private void startSending() {
