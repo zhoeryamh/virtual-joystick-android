@@ -22,8 +22,8 @@ public class MainActivity extends Activity {
     private final GamepadSender sender = new GamepadSender();
     private boolean sending;
     private Rumble rumble;
-    private TiltControls tilt;
-    private Button steeringButton, pedalsButton;
+    private MotionControls motion;
+    private Button steeringButton, pedalsButton, aimButton;
     private EditText host;
     private Button connect;
     private TextView status;
@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
         bindButtons();
         this.<DpadView>findViewById(R.id.dpad).setOnDirectionListener(sender::setKey);
         bindConnection();
-        bindTilt();
+        bindMotion();
     }
 
     @Override
@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        tilt.resume();
+        motion.resume();
         if (sending) {
             startSending();
         }
@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         sender.stop();
         rumble.stop();
-        tilt.pause();
+        motion.pause();
         super.onPause();
     }
 
@@ -115,10 +115,11 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void bindTilt() {
+    private void bindMotion() {
         steeringButton = findViewById(R.id.tilt_steering);
         pedalsButton = findViewById(R.id.tilt_pedals);
-        tilt = new TiltControls(this, new TiltControls.Listener() {
+        aimButton = findViewById(R.id.gyro_aim);
+        motion = new MotionControls(this, new MotionControls.Listener() {
             @Override
             public void onSteer(int percent) {
                 sender.setTilt(percent);
@@ -130,18 +131,35 @@ public class MainActivity extends Activity {
                 sender.setTriggers(leftTrigger, rightTrigger);
                 showPedals(leftTrigger, rightTrigger);
             }
+
+            @Override
+            public void onAim(int x, int y) {
+                sender.setAim(x, y);
+                showAim(x, y);
+            }
         });
-        steeringButton.setEnabled(tilt.isAvailable());
-        pedalsButton.setEnabled(tilt.isAvailable());
-        steeringButton.setOnClickListener(view -> tilt.setSteeringOn(!tilt.isSteeringOn()));
-        pedalsButton.setOnClickListener(view -> tilt.setPedalsOn(!tilt.isPedalsOn()));
+        steeringButton.setEnabled(motion.isAvailable());
+        pedalsButton.setEnabled(motion.isAvailable());
+        aimButton.setEnabled(motion.isAimAvailable());
+        steeringButton.setOnClickListener(view -> motion.setSteeringOn(!motion.isSteeringOn()));
+        pedalsButton.setOnClickListener(view -> motion.setPedalsOn(!motion.isPedalsOn()));
+        aimButton.setOnClickListener(view -> motion.setAimOn(!motion.isAimOn()));
         showSteering(0);
         showPedals(0, 0);
+        showAim(0, 0);
+    }
+
+    private void showAim(int x, int y) {
+        String text = "Gyro aim: off";
+        if (motion.isAimOn()) {
+            text = "Aim: " + Math.min(100, Math.round(Math.hypot(x, y))) + "%";
+        }
+        show(aimButton, text);
     }
 
     private void showSteering(int percent) {
         String text = "Tilt steering: off";
-        if (tilt.isSteeringOn()) {
+        if (motion.isSteeringOn()) {
             String side = percent < 0 ? "left " : percent > 0 ? "right " : "";
             text = "Steering: " + side + Math.abs(percent) + "%";
         }
@@ -150,7 +168,7 @@ public class MainActivity extends Activity {
 
     private void showPedals(int leftTrigger, int rightTrigger) {
         String text = "Tilt pedals: off";
-        if (tilt.isPedalsOn()) {
+        if (motion.isPedalsOn()) {
             String trigger = leftTrigger > 0 ? "LT " : rightTrigger > 0 ? "RT " : "";
             text = "Pedals: " + trigger + Math.max(leftTrigger, rightTrigger) * 100 / 255 + "%";
         }

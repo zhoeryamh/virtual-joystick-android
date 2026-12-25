@@ -167,6 +167,11 @@
                     android:id="@+id/tilt_pedals"
                     android:layout_width="200dp"
                     android:layout_height="wrap_content" />
+
+                <Button
+                    android:id="@+id/gyro_aim"
+                    android:layout_width="200dp"
+                    android:layout_height="wrap_content" />
             </LinearLayout>
 
             <!-- A B X Y above the right joystick -->

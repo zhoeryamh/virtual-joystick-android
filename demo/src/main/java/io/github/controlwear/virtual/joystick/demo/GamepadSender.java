@@ -45,6 +45,7 @@ class GamepadSender {
     private int heldKeys;
     private int tilt; // steering from the sensor, -100 to 100
     private int leftTrigger, rightTrigger; // from the sensor, the LT and RT keys come on top
+    private int aimX, aimY; // from the gyroscope, added to the right stick
     private final long[] reportUntil = new long[Key.values().length];
     private Thread thread;
 
@@ -65,6 +66,11 @@ class GamepadSender {
     synchronized void setTriggers(int left, int right) {
         leftTrigger = left;
         rightTrigger = right;
+    }
+
+    synchronized void setAim(int x, int y) {
+        aimX = x;
+        aimY = y;
     }
 
     synchronized void setKey(Key key, boolean down) {
@@ -150,16 +156,18 @@ class GamepadSender {
                 keys |= 1 << i;
             }
         }
-        int[] left = addTilt(leftAngle, leftStrength, tilt);
+        int[] left = addToStick(leftAngle, leftStrength, tilt, 0);
+        int[] right = addToStick(rightAngle, rightStrength, aimX, aimY);
         return String.format(Locale.US, "VJ3 %d %d %d %d %d %d %d %d",
-                sequence, left[0], left[1], rightAngle, rightStrength, keys, leftTrigger, rightTrigger);
+                sequence, left[0], left[1], right[0], right[1], keys, leftTrigger, rightTrigger);
     }
 
-    /** Adds the steering to the horizontal axis of a stick, returns {angle, strength}. */
-    static int[] addTilt(int angle, int strength, int tilt) {
-        double x = Math.cos(Math.toRadians(angle)) * strength + tilt;
-        double y = Math.sin(Math.toRadians(angle)) * strength;
+    /** Adds a movement of the phone to the position of a stick, returns {angle, strength}. */
+    static int[] addToStick(int angle, int strength, int moveX, int moveY) {
+        double x = Math.cos(Math.toRadians(angle)) * strength + moveX;
+        double y = Math.sin(Math.toRadians(angle)) * strength + moveY;
         x = Math.max(-100, Math.min(100, x));
+        y = Math.max(-100, Math.min(100, y));
         int newStrength = (int) Math.min(100, Math.round(Math.hypot(x, y)));
         int newAngle = newStrength == 0 ? 0 : (int) ((Math.round(Math.toDegrees(Math.atan2(y, x))) + 360) % 360);
         return new int[]{newAngle, newStrength};
