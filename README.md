@@ -152,7 +152,14 @@ For those who want more than just a snippet, here is the demo :
 If you want to add your project here, go ahead :)
 
 ## Required
-Minimum API level is 16 (Android 4.1.x - Jelly Bean) which cover 99.5% of the Android platforms as of October 2018 according to the  <a href="https://developer.android.com/about/dashboards" class="user-mention">distribution dashboard</a>.
+Minimum API level is 21 (Android 5.0 - Lollipop).
+
+## Build
+You need JDK 17 or 21 and Android SDK platform 35. Set `JAVA_HOME` and `ANDROID_HOME`, then run:
+```
+./gradlew :virtualjoystick:assembleRelease   # the library (AAR)
+./gradlew :demo:installDebug                 # install the two-joystick demo on a connected device
+```
 
 ## Download
 ### Gradle
