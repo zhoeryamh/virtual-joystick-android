@@ -412,6 +412,20 @@ public class JoystickView extends View
     }
 
 
+    /**
+     * Stop sending move values once the view leaves the window, as the touch may never end.
+     */
+    @Override
+    protected void onDetachedFromWindow() {
+        mThread.interrupt();
+        mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
+        if (mAutoReCenterButton) {
+            resetButtonPosition();
+        }
+        super.onDetachedFromWindow();
+    }
+
+
     /*
     USER EVENT
      */
@@ -437,7 +451,9 @@ public class JoystickView extends View
         mPosY = mButtonDirection < 0 ? mCenterY : (int) event.getY(); // direction negative is horizontal axe
         mPosX = mButtonDirection > 0 ? mCenterX : (int) event.getX(); // direction positive is vertical axe
 
-        if (event.getAction() == MotionEvent.ACTION_UP) {
+        // ACTION_CANCEL means the system or a parent view took over the gesture, no ACTION_UP follows
+        if (event.getAction() == MotionEvent.ACTION_UP
+                || event.getAction() == MotionEvent.ACTION_CANCEL) {
 
             // stop listener because the finger left the touch screen
             mThread.interrupt();
@@ -487,6 +503,12 @@ public class JoystickView extends View
             }
 
             case MotionEvent.ACTION_MOVE:
+                // sending stopped if the view was disabled then enabled again while held
+                if (!mThread.isAlive() || mThread.isInterrupted()) {
+                    mThread = new Thread(this);
+                    mThread.start();
+                }
+
                 mMoveTolerance--;
                 if (mMoveTolerance == 0) {
                     mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
@@ -500,6 +522,10 @@ public class JoystickView extends View
                 }
                 break;
             }
+
+            case MotionEvent.ACTION_CANCEL:
+                mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
+                break;
         }
 
         double abs = Math.sqrt((mPosX - mCenterX) * (mPosX - mCenterX)
@@ -788,6 +814,16 @@ public class JoystickView extends View
      */
     public void setEnabled(boolean enabled) {
         mEnabled = enabled;
+
+        // the touch events are ignored from now on, so a current touch has to be ended here
+        if (!enabled) {
+            mThread.interrupt();
+            mHandlerMultipleLongPress.removeCallbacks(mRunnableMultipleLongPress);
+            if (mAutoReCenterButton) {
+                resetButtonPosition();
+                invalidate();
+            }
+        }
     }
 
 
@@ -856,7 +892,8 @@ public class JoystickView extends View
         while (!Thread.interrupted()) {
             post(new Runnable() {
                 public void run() {
-                    if (mCallback != null)
+                    // may still be queued after the view has been disabled
+                    if (mEnabled && mCallback != null)
                         mCallback.onMove(getAngle(), getStrength());
                 }
             });
