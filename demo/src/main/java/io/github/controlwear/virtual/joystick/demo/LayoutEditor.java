@@ -46,6 +46,7 @@ class LayoutEditor {
     private static final int SIZE_STEP = 5; // in percent
     private static final int MIN_SIZE = Math.round(ControlLayout.MIN_SCALE * 100);
     private static final int TRANSPARENCY_STEP = 5; // in percent
+    private static final int AREA_STEP = 10; // in dp
 
     /** To choose from, after the original one. */
     private static final int[] COLORS = {0xFFFFFFFF, 0xFFBDBDBD, 0xFF444444, 0xFF000000,
@@ -68,6 +69,9 @@ class LayoutEditor {
     private final GridLayout colors, secondColors;
     private final SeekBar transparency;
     private final Button textButton;
+    private final View stickRow, areaRow;
+    private final Switch floating, follow;
+    private final SeekBar areaWidth, areaHeight;
 
     private Control selected;
     private boolean picking;
@@ -97,11 +101,18 @@ class LayoutEditor {
         secondColors = activity.findViewById(R.id.editor_second_colors);
         transparency = activity.findViewById(R.id.editor_transparency);
         textButton = activity.findViewById(R.id.editor_text);
+        stickRow = activity.findViewById(R.id.editor_stick_row);
+        areaRow = activity.findViewById(R.id.editor_area_row);
+        floating = activity.findViewById(R.id.editor_floating);
+        follow = activity.findViewById(R.id.editor_follow);
+        areaWidth = activity.findViewById(R.id.editor_area_width);
+        areaHeight = activity.findViewById(R.id.editor_area_height);
 
         controls.setSource(store::load);
         controls.setLook(store.loadLook());
         bindBar();
         bindLook();
+        bindFloating();
         bindPresets();
     }
 
@@ -169,6 +180,51 @@ class LayoutEditor {
         click(R.id.editor_cancel, view -> cancel());
         click(R.id.editor_done, view -> done());
         dragByTitle();
+    }
+
+    private void bindFloating() {
+        floating.setOnCheckedChangeListener((button, checked) -> {
+            if (!updating && selected != null) {
+                controls.getLayout().setArea(selected, checked);
+                controls.apply();
+                showSelected();
+            }
+        });
+        follow.setOnCheckedChangeListener((button, checked) -> {
+            if (!updating && selected != null) {
+                controls.getLayout().setFollow(selected, checked);
+                controls.apply();
+            }
+        });
+        SeekBar.OnSeekBarChangeListener sides = new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                if (fromUser && selected != null) {
+                    controls.getLayout().setAreaSize(selected, side(areaWidth), side(areaHeight));
+                    controls.apply();
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+            }
+        };
+        areaWidth.setOnSeekBarChangeListener(sides);
+        areaHeight.setOnSeekBarChangeListener(sides);
+    }
+
+    private static float side(SeekBar bar) {
+        return ControlLayout.MIN_AREA + bar.getProgress() * AREA_STEP;
+    }
+
+    /** @param length of the side of the area now, @param screen the longest it can be */
+    private static void showSide(SeekBar bar, float length, float screen) {
+        bar.setMax((int) Math.ceil((screen - ControlLayout.MIN_AREA) / AREA_STEP));
+        bar.setProgress(Math.round((length - ControlLayout.MIN_AREA) / AREA_STEP));
     }
 
     private void bindLook() {
@@ -404,6 +460,10 @@ class LayoutEditor {
         shown.setVisibility(any && selected.isHideable() ? View.VISIBLE : View.GONE);
         groupRow.setVisibility(any ? View.VISIBLE : View.GONE);
         face.setVisibility(any && ControlLayout.isFaceButton(selected) ? View.VISIBLE : View.GONE);
+        boolean stick = any && selected.isStick();
+        stickRow.setVisibility(stick ? View.VISIBLE : View.GONE);
+        areaRow.setVisibility(stick && controls.getLayout().isArea(selected)
+                ? View.VISIBLE : View.GONE);
         if (!any) {
             title.setText(looking ? "Tap a control to change it" : "Drag to move, tap for more");
             return;
@@ -418,6 +478,15 @@ class LayoutEditor {
                 / SIZE_STEP);
         shown.setChecked(!layout.isHidden(selected));
         face.setChecked(layout.isFaceGrouped());
+        if (selected.isStick()) {
+            floating.setChecked(layout.isArea(selected));
+            follow.setChecked(layout.follows(selected));
+            follow.setEnabled(layout.isArea(selected));
+            if (layout.isArea(selected)) {
+                showSide(areaWidth, layout.widthOf(selected), layout.width);
+                showSide(areaHeight, layout.heightOf(selected), layout.height);
+            }
+        }
         updating = false;
         group.setText(picking ? "Finish" : "Group with…");
         ungroup.setEnabled(!picking && layout.isGrouped(selected));

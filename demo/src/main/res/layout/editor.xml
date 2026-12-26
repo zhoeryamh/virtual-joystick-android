@@ -85,6 +85,65 @@
         android:saveEnabled="false"
         android:text="Shown" />
 
+    <!-- Shown for a joystick -->
+    <LinearLayout
+        android:id="@+id/editor_stick_row"
+        android:layout_width="match_parent"
+        android:layout_height="32dp">
+
+        <Switch
+            android:id="@+id/editor_floating"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:paddingHorizontal="8dp"
+            android:saveEnabled="false"
+            android:text="Floating" />
+
+        <!-- The circle comes along with a thumb which goes past it -->
+        <Switch
+            android:id="@+id/editor_follow"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:paddingHorizontal="8dp"
+            android:saveEnabled="false"
+            android:text="Follows" />
+    </LinearLayout>
+
+    <!-- Of the area of a floating joystick -->
+    <LinearLayout
+        android:id="@+id/editor_area_row"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="Width" />
+
+        <SeekBar
+            android:id="@+id/editor_area_width"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:saveEnabled="false" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Height" />
+
+        <SeekBar
+            android:id="@+id/editor_area_height"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:saveEnabled="false" />
+    </LinearLayout>
+
     <!-- Shown for one of A B X Y -->
     <Switch
         android:id="@+id/editor_face"

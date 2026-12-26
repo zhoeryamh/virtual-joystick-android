@@ -29,7 +29,12 @@ the PC and shows each phone to games as an Xbox 360 controller.
 
 **Layout**, under **Settings**
 - Three built-in layouts: **Default**, **Racing** (large LT and RT under the right thumb instead of
-  the right stick) and **Shooter** (larger triggers and right stick)
+  the right stick) and **Shooter** (larger triggers, and a floating right stick to aim with anywhere
+  on the right side)
+- Each stick can be **Floating**: it appears where the thumb lands inside an area you drag and set
+  the width and height of, with a faint L or R marking it. With **Follows** the circle comes along
+  with a thumb which goes past its edge, otherwise the knob stops there. Buttons lying on the area
+  still work
 - **Edit layout** to drag any control where you like, change its size from 50% to 200%, or hide it.
   The gear button cannot be hidden. Nothing is sent to the PC while editing
 - Controls can be grouped, to be moved, resized and hidden together. A, B, X and Y start as one

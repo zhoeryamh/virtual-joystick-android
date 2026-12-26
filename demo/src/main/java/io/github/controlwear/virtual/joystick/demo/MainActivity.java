@@ -61,8 +61,9 @@ public class MainActivity extends Activity {
         values = findViewById(R.id.live_values);
         values.remember(getPreferences(MODE_PRIVATE));
         latency = new LatencyLine(values);
-        bindStick("L", R.id.left_stick, LiveValuesView.LEFT_STICK, sender::setLeft);
-        bindStick("R", R.id.right_stick, LiveValuesView.RIGHT_STICK, sender::setRight);
+        bindStick("L", R.id.left_stick, R.id.left_area, LiveValuesView.LEFT_STICK, sender::setLeft);
+        bindStick("R", R.id.right_stick, R.id.right_area, LiveValuesView.RIGHT_STICK,
+                sender::setRight);
         bindButtons();
         this.<DpadView>findViewById(R.id.dpad).setOnDirectionListener(sender::setKey);
         bindConnection();
@@ -164,14 +165,17 @@ public class MainActivity extends Activity {
         return id;
     }
 
-    private void bindStick(String name, int stickId, int readout, JoystickView.OnMoveListener target) {
+    /** A joystick has a view for when it is fixed, and one for when it floats. */
+    private void bindStick(String name, int stickId, int areaId, int readout,
+                           JoystickView.OnMoveListener target) {
         values.setStick(readout, format(name, 0, 0));
 
-        JoystickView joystick = findViewById(stickId);
-        joystick.setOnMoveListener((angle, strength) -> {
+        JoystickView.OnMoveListener listener = (angle, strength) -> {
             values.setStick(readout, format(name, angle, strength));
             target.onMove(angle, strength);
-        }, LOOP_INTERVAL);
+        };
+        this.<JoystickView>findViewById(stickId).setOnMoveListener(listener, LOOP_INTERVAL);
+        this.<AreaStickView>findViewById(areaId).setOnMoveListener(listener);
     }
 
     /** Each button in the layout is tagged with the name of its key. */

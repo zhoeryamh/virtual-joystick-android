@@ -10,6 +10,9 @@ import java.util.Map;
  * Where each control of the gamepad is on a screen of one size, how large it is, whether it is
  * shown and what it is grouped with. Lengths are in dp, positions are those of the centres.
  * Controls which are grouped are moved, resized and hidden together.
+ * <p>
+ * A joystick is either fixed, or floating in an area: then its position and {@link #widthOf} and
+ * {@link #heightOf} are those of the area, and its scale that of the stick which appears in it.
  */
 class ControlLayout {
 
@@ -51,6 +54,9 @@ class ControlLayout {
 
     static final float MIN_SCALE = 0.5f, MAX_SCALE = 2;
 
+    /** Smallest width and height of the area of a floating joystick. */
+    static final float MIN_AREA = 100;
+
     /** The circle of a joystick, as a part of the width of its view. */
     static final float STICK_CIRCLE = 0.375f;
 
@@ -61,6 +67,9 @@ class ControlLayout {
         float scale = 1;
         boolean hidden;
         int group; // 0 for none
+        boolean area; // of a joystick: floating
+        boolean follow; // the circle of a floating one comes along with the thumb
+        float areaWidth, areaHeight; // 0 until it has floated
     }
 
     final float width, height; // of the screen
@@ -160,7 +169,10 @@ class ControlLayout {
         place(Control.RB, width - 60, 32);
     }
 
-    /** Large triggers and right stick, with D-pad and A B X Y smaller to make room. */
+    /**
+     * Large triggers, and the right stick floating in most of the right side to aim anywhere
+     * in it, with D-pad and A B X Y smaller. Buttons lying on the area still work.
+     */
     private void placeShooter() {
         float triggers = 1.25f;
         place(Control.LT, 71, 38);
@@ -173,11 +185,13 @@ class ControlLayout {
         resize(Control.A, 0.85f);
         resize(Control.DPAD, 0.85f);
 
-        // as large as fits below A B X Y
-        float scale = Math.min((height - 213) / (2.33f * STICK_CIRCLE * stick), column() / stick);
-        scale = Math.max(1, Math.min(1.25f, scale));
-        place(Control.RIGHT_STICK, placements.get(Control.RIGHT_STICK).x, height - 8 - stick * scale / 2);
-        placements.get(Control.RIGHT_STICK).scale = scale;
+        // low enough for the resting circle to clear A B X Y, and beside the buttons in the middle
+        float start = Math.max(width - 16 - column(), width / 2 + 104);
+        Placement right = placements.get(Control.RIGHT_STICK);
+        right.area = true;
+        right.areaWidth = width - start;
+        right.areaHeight = height - 150;
+        place(Control.RIGHT_STICK, (start + width) / 2, (150 + height) / 2);
     }
 
     float x(Control control) {
@@ -203,6 +217,59 @@ class ControlLayout {
 
     float baseHeight(Control control) {
         return control.isStick() ? stick : control.height;
+    }
+
+    /** What the control covers: the area of a floating joystick, otherwise its scaled size. */
+    float widthOf(Control control) {
+        Placement placement = placements.get(control);
+        return placement.area ? placement.areaWidth : baseWidth(control) * placement.scale;
+    }
+
+    float heightOf(Control control) {
+        Placement placement = placements.get(control);
+        return placement.area ? placement.areaHeight : baseHeight(control) * placement.scale;
+    }
+
+    boolean isArea(Control control) {
+        return placements.get(control).area;
+    }
+
+    boolean follows(Control control) {
+        return placements.get(control).follow;
+    }
+
+    /** Makes a joystick floating or fixed, where it is. Other controls stay as they are. */
+    void setArea(Control control, boolean area) {
+        if (!control.isStick()) {
+            return;
+        }
+        Placement placement = placements.get(control);
+        placement.area = area;
+        if (area && placement.areaWidth == 0) {
+            float size = stick * placement.scale;
+            placement.areaWidth = areaSide(Math.max(size, width * 0.35f), width);
+            placement.areaHeight = areaSide(Math.max(size, height * 0.55f), height);
+        }
+        move(control, 0, 0); // onto the screen
+    }
+
+    void setAreaSize(Control control, float areaWidth, float areaHeight) {
+        Placement placement = placements.get(control);
+        if (placement.area) {
+            placement.areaWidth = areaSide(areaWidth, width);
+            placement.areaHeight = areaSide(areaHeight, height);
+            move(control, 0, 0);
+        }
+    }
+
+    private static float areaSide(float side, float screen) {
+        return Math.max(MIN_AREA, Math.min(screen, side));
+    }
+
+    void setFollow(Control control, boolean follow) {
+        if (control.isStick()) {
+            placements.get(control).follow = follow;
+        }
     }
 
     /** The control and whatever is grouped with it. */
@@ -346,8 +413,8 @@ class ControlLayout {
         float[] bounds = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
         for (Control control : controls) {
             Placement placement = placements.get(control);
-            float halfWidth = baseWidth(control) * placement.scale / 2;
-            float halfHeight = baseHeight(control) * placement.scale / 2;
+            float halfWidth = widthOf(control) / 2;
+            float halfHeight = heightOf(control) / 2;
             bounds[0] = Math.min(bounds[0], placement.x - halfWidth);
             bounds[1] = Math.min(bounds[1], placement.y - halfHeight);
             bounds[2] = Math.max(bounds[2], placement.x + halfWidth);
@@ -366,7 +433,14 @@ class ControlLayout {
                     .append(placement.y / height).append(',')
                     .append(placement.scale).append(',')
                     .append(placement.hidden ? 1 : 0).append(',')
-                    .append(placement.group).append(';');
+                    .append(placement.group);
+            if (control.isStick()) {
+                text.append(',').append(placement.area ? 1 : 0)
+                        .append(',').append(placement.areaWidth / width)
+                        .append(',').append(placement.areaHeight / height)
+                        .append(',').append(placement.follow ? 1 : 0);
+            }
+            text.append(';');
         }
         return text.toString();
     }
@@ -385,6 +459,12 @@ class ControlLayout {
                         Math.min(MAX_SCALE, Float.parseFloat(parts[3])));
                 placement.hidden = "1".equals(parts[4]) && control.isHideable();
                 placement.group = Integer.parseInt(parts[5]);
+                if (control.isStick() && parts.length > 9) { // older ones end before
+                    placement.area = "1".equals(parts[6]);
+                    placement.areaWidth = Float.parseFloat(parts[7]) * width;
+                    placement.areaHeight = Float.parseFloat(parts[8]) * height;
+                    placement.follow = "1".equals(parts[9]);
+                }
                 layout.placements.put(control, placement);
             } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException e) {
                 // an entry which cannot be read, or of a control there is no longer

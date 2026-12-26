@@ -22,11 +22,14 @@ public class ControlLayoutTest {
     }
 
     private static float half(ControlLayout layout, Control control, boolean horizontal) {
-        return (horizontal ? layout.baseWidth(control) : layout.baseHeight(control))
-                * layout.scale(control) / 2;
+        return (horizontal ? layout.widthOf(control) : layout.heightOf(control)) / 2;
     }
 
     private static boolean overlap(ControlLayout layout, Control one, Control other) {
+        // buttons are meant to lie on the area of a floating joystick
+        if ((layout.isArea(one) && !other.isStick()) || (layout.isArea(other) && !one.isStick())) {
+            return false;
+        }
         if (one.isStick() || other.isStick()) {
             // only the circle drawn matters, buttons may lie on the corners of its view
             Control stick = one.isStick() ? one : other, button = one.isStick() ? other : one;
@@ -148,6 +151,9 @@ public class ControlLayoutTest {
         layout.move(Control.DPAD, 10, 20);
         layout.resize(Control.DPAD, 1.2f);
         layout.toggleGrouped(Control.LT, Control.RT);
+        layout.setArea(Control.LEFT_STICK, true);
+        layout.setAreaSize(Control.LEFT_STICK, 300, 200);
+        layout.setFollow(Control.LEFT_STICK, true);
         ControlLayout saved = ControlLayout.decode(layout.encode(), 890, 411);
         for (Control control : Control.values()) {
             assertEquals(layout.x(control), saved.x(control), 0.01);
@@ -155,7 +161,58 @@ public class ControlLayoutTest {
             assertEquals(layout.scale(control), saved.scale(control), 0.001);
             assertEquals(layout.isHidden(control), saved.isHidden(control));
             assertEquals(layout.members(control), saved.members(control));
+            assertEquals(layout.isArea(control), saved.isArea(control));
+            assertEquals(layout.follows(control), saved.follows(control));
+            assertEquals(layout.widthOf(control), saved.widthOf(control), 0.01);
+            assertEquals(layout.heightOf(control), saved.heightOf(control), 0.01);
         }
+    }
+
+    @Test
+    public void onlyShooterFloatsItsRightStick() {
+        assertTrue(layout(ControlLayout.SHOOTER).isArea(Control.RIGHT_STICK));
+        assertFalse(layout(ControlLayout.SHOOTER).isArea(Control.LEFT_STICK));
+        assertFalse(layout(ControlLayout.DEFAULT).isArea(Control.RIGHT_STICK));
+        assertFalse(layout(ControlLayout.RACING).isArea(Control.LEFT_STICK));
+    }
+
+    @Test
+    public void aStickFloatsInAnAreaOnTheScreen() {
+        ControlLayout layout = layout(ControlLayout.DEFAULT);
+        float fixed = layout.widthOf(Control.LEFT_STICK);
+        layout.setArea(Control.LEFT_STICK, true);
+        assertTrue(layout.widthOf(Control.LEFT_STICK) > fixed);
+        assertTrue(layout.x(Control.LEFT_STICK) - layout.widthOf(Control.LEFT_STICK) / 2 > -0.5f);
+        assertTrue(layout.y(Control.LEFT_STICK) + layout.heightOf(Control.LEFT_STICK) / 2 < 411.5f);
+
+        layout.setAreaSize(Control.LEFT_STICK, 5000, 1);
+        assertEquals(890, layout.widthOf(Control.LEFT_STICK), 0.01);
+        assertEquals(ControlLayout.MIN_AREA, layout.heightOf(Control.LEFT_STICK), 0.01);
+
+        // the size is that of the stick in the area
+        layout.resize(Control.LEFT_STICK, 1.5f);
+        assertEquals(890, layout.widthOf(Control.LEFT_STICK), 0.01);
+        assertEquals(1.5f, layout.scale(Control.LEFT_STICK), 0.001);
+
+        layout.setArea(Control.LEFT_STICK, false);
+        assertEquals(fixed * 1.5f, layout.widthOf(Control.LEFT_STICK), 0.01);
+    }
+
+    @Test
+    public void onlySticksCanFloat() {
+        ControlLayout layout = layout(ControlLayout.DEFAULT);
+        layout.setArea(Control.A, true);
+        layout.setFollow(Control.A, true);
+        assertFalse(layout.isArea(Control.A));
+        assertFalse(layout.follows(Control.A));
+    }
+
+    @Test
+    public void aLayoutSavedBeforeSticksCouldFloatStillLoads() {
+        ControlLayout saved = ControlLayout.decode("RIGHT_STICK,0.5,0.5,1.2,0,0;", 890, 411);
+        assertEquals(445, saved.x(Control.RIGHT_STICK), 0.01);
+        assertEquals(1.2f, saved.scale(Control.RIGHT_STICK), 0.001);
+        assertFalse(saved.isArea(Control.RIGHT_STICK));
     }
 
     @Test

@@ -51,7 +51,11 @@ public class ControlsView extends ViewGroup {
     /** Of a switched on button and its icon, as in the drawable and color resources. */
     private static final int LIT_COLOR = 0xFF80CBC4, LIT_ICON_COLOR = 0xFF212121;
 
+    /** Ends the tag of the view a joystick has while it floats. */
+    private static final String AREA_TAG = "_AREA";
+
     private final Map<Control, View> views = new EnumMap<>(Control.class);
+    private final Map<Control, AreaStickView> areas = new EnumMap<>(Control.class);
     private final Map<Control, ColorStateList> iconColors = new EnumMap<>(Control.class);
     private final Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float dp;
@@ -75,6 +79,7 @@ public class ControlsView extends ViewGroup {
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         outline.setStyle(Paint.Style.STROKE);
         setWillNotDraw(false);
+        setClipChildren(false); // the circle of a floating joystick may reach over its area
     }
 
     @Override
@@ -86,7 +91,21 @@ public class ControlsView extends ViewGroup {
             if (view instanceof ImageView) {
                 iconColors.put(control, ((ImageView) view).getImageTintList());
             }
+            if (control.isStick()) {
+                AreaStickView area = findViewWithTag(control.name() + AREA_TAG);
+                area.setLetter(control == Control.LEFT_STICK ? "L" : "R");
+                areas.put(control, area);
+            }
         }
+    }
+
+    /** The view in use for a control. */
+    private View view(Control control) {
+        return layout.isArea(control) ? areas.get(control) : views.get(control);
+    }
+
+    private static Control controlOf(View view) {
+        return Control.valueOf(((String) view.getTag()).replace(AREA_TAG, ""));
     }
 
     Look getLook() {
@@ -145,13 +164,23 @@ public class ControlsView extends ViewGroup {
         if (layout == null) {
             return;
         }
-        for (Map.Entry<Control, View> entry : views.entrySet()) {
-            View view = entry.getValue();
-            boolean shown = isEditing() || !layout.isHidden(entry.getKey());
+        for (Control control : Control.values()) {
+            View view = view(control);
+            boolean shown = isEditing() || !layout.isHidden(control);
+            if (control.isStick()) { // one of its two views is not in use
+                View other = layout.isArea(control) ? views.get(control) : areas.get(control);
+                other.setVisibility(GONE);
+                style(control, other);
+            }
             view.setVisibility(shown ? VISIBLE : GONE);
-            view.setScaleX(layout.scale(entry.getKey()));
-            view.setScaleY(layout.scale(entry.getKey()));
-            style(entry.getKey(), view);
+            if (layout.isArea(control)) { // as large as the area, the stick in it is scaled
+                areas.get(control).setStick(layout.baseWidth(control) * layout.scale(control) * dp,
+                        layout.follows(control));
+            } else {
+                view.setScaleX(layout.scale(control));
+                view.setScaleY(layout.scale(control));
+            }
+            style(control, view);
         }
         requestLayout();
         invalidate();
@@ -167,6 +196,9 @@ public class ControlsView extends ViewGroup {
             JoystickView stick = (JoystickView) view;
             stick.setBackgroundColor(color == Look.ORIGINAL ? STICK_COLOR : color);
             stick.setButtonColor(second == Look.ORIGINAL ? KNOB_COLOR : second);
+        } else if (view instanceof AreaStickView) {
+            ((AreaStickView) view).setColors(color == Look.ORIGINAL ? STICK_COLOR : color,
+                    second == Look.ORIGINAL ? KNOB_COLOR : second);
         } else { // the player lights and the buttons with an icon
             view.setBackgroundTintList(color == Look.ORIGINAL ? null : new ColorStateList(
                     new int[][]{{android.R.attr.state_activated},
@@ -198,9 +230,11 @@ public class ControlsView extends ViewGroup {
                     : source.layout(width / dp, height / dp);
             apply();
         }
-        for (Map.Entry<Control, View> entry : views.entrySet()) {
-            entry.getValue().measure(exactly(layout.baseWidth(entry.getKey())),
-                    exactly(layout.baseHeight(entry.getKey())));
+        for (Control control : Control.values()) {
+            boolean area = layout.isArea(control);
+            view(control).measure(
+                    exactly(area ? layout.widthOf(control) : layout.baseWidth(control)),
+                    exactly(area ? layout.heightOf(control) : layout.baseHeight(control)));
         }
     }
 
@@ -213,18 +247,18 @@ public class ControlsView extends ViewGroup {
         if (layout == null) {
             return;
         }
-        for (Map.Entry<Control, View> entry : views.entrySet()) {
-            View view = entry.getValue();
+        for (Control control : Control.values()) {
+            View view = view(control);
             // the scale is around the centre
-            int x = Math.round(layout.x(entry.getKey()) * dp - view.getMeasuredWidth() / 2f);
-            int y = Math.round(layout.y(entry.getKey()) * dp - view.getMeasuredHeight() / 2f);
+            int x = Math.round(layout.x(control) * dp - view.getMeasuredWidth() / 2f);
+            int y = Math.round(layout.y(control) * dp - view.getMeasuredHeight() / 2f);
             view.layout(x, y, x + view.getMeasuredWidth(), y + view.getMeasuredHeight());
         }
     }
 
     @Override
     protected boolean drawChild(Canvas canvas, View child, long time) {
-        if (!isEditing() || !layout.isHidden(Control.valueOf((String) child.getTag()))) {
+        if (!isEditing() || !layout.isHidden(controlOf(child))) {
             return super.drawChild(canvas, child, time);
         }
         int count = canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), HIDDEN_ALPHA);
@@ -252,8 +286,8 @@ public class ControlsView extends ViewGroup {
     /** What the control covers, in pixels. */
     private RectF area(Control control) {
         float x = layout.x(control) * dp, y = layout.y(control) * dp;
-        float halfWidth = layout.baseWidth(control) * layout.scale(control) * dp / 2;
-        float halfHeight = layout.baseHeight(control) * layout.scale(control) * dp / 2;
+        float halfWidth = layout.widthOf(control) * dp / 2;
+        float halfHeight = layout.heightOf(control) * dp / 2;
         return new RectF(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight);
     }
 

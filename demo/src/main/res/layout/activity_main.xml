@@ -35,6 +35,18 @@
             app:JV_backgroundColor="#444444"
             app:JV_buttonColor="#FF0000" />
 
+        <io.github.controlwear.virtual.joystick.demo.AreaStickView
+            android:id="@+id/left_area"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="LEFT_STICK_AREA" />
+
+        <io.github.controlwear.virtual.joystick.demo.AreaStickView
+            android:id="@+id/right_area"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="RIGHT_STICK_AREA" />
+
         <io.github.controlwear.virtual.joystick.demo.DpadView
             android:id="@+id/dpad"
             android:layout_width="wrap_content"
