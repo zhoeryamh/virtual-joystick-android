@@ -27,20 +27,47 @@ the PC and shows each phone to games as an Xbox 360 controller.
 - Many fingers at once. Each control follows only the finger that took hold of it, so a stray
   touch does not move a stick
 
-**Motion**, each switched on separately and depending on the sensors of the phone
+**Motion**, each switched on with its own button (steering wheel, pedals, crosshair), lit while on,
+and depending on the sensors of the phone
 - **Tilt steering:** turn the phone like a steering wheel to move the left stick
 - **Tilt pedals:** tilt the top of the screen away for RT or towards you for LT, pressed further
   the more you tilt
 - **Gyro aim:** turn the phone to move the right stick. With tilt steering on, only turning around
   the upright axis of the screen aims sideways; with tilt pedals on, aim moves left and right only
 
-For steering and pedals, the way you hold the phone when switching them on is the centre. Switch
-off and on again to set a new one.
+For steering and pedals, the way you hold the phone when switching them on is the centre. Tap
+the cross button to set a new one.
+
+**Live values:** a small box shows the position of the sticks and what the motion controls are
+doing. **Show latency** under **Settings** adds the time from the phone to the receiver and back,
+the average and the longest of the last 5 seconds; it needs a receiver which answers it. Drag it where you like. Double tap the round button on its right to lock it, so that touches
+go through it to the controls below and the box turns faint, and double tap again to move it. It can be switched off under
+**Settings**.
+
+**Settings**, under the gear button, are remembered. For tilt:
+- Invert steering
+- Invert pedals, which swaps LT and RT
+
+For gyro aim:
+- Dead zone: how slow a turn is ignored
+- Sensitivity, from 25% to 300%
+- Invert left and right, or up and down
+- What the gyro moves: the right stick, the left stick, or a button of your choice for each
+  direction, held while you turn fast enough
+- **Calibrate gyro:** with the phone resting on a table, measures and removes its drift
 
 **Feedback and connection**
 - Vibration from the game, its strength imitated by pulsing the phone's motor
 - Wi-Fi or USB cable
 - Up to four phones at once, each shown its player number
+- Four lights next to a USB or Wi-Fi icon:
+  - one green: your player
+  - that one blinking red: high latency, 50 ms or more on average
+  - all blinking yellow: connecting or reconnecting
+  - all blinking red: no answer from the PC for 5 seconds (the app keeps trying), no free player,
+    or nothing can be sent; the reason is next to **Connect** in the settings
+- Tap the lights to connect, or to try again; hold them to disconnect
+- Tap the USB or Wi-Fi icon to change the connection, a running one is made again the new way
 - A phone that drops out gets the same player back
 - The PC address is remembered, the screen stays on, and everything is released when you leave
   the app
@@ -64,10 +91,12 @@ The app and the receiver should have the same version number.
    [latest release](https://github.com/zhoeryamh/virtual-joystick-android/releases/latest), open
    it, and allow installation from that source when Android asks.
 3. Connect:
-   - **Wi-Fi:** type the address the receiver shows and tap **Connect**.
-   - **USB:** turn on USB debugging, plug the phone into the PC and allow debugging. Tap **Wi-Fi**
-     so that it shows **USB**, then tap **Connect**.
-4. The app shows your player number once the receiver answers.
+   - **Wi-Fi:** tap the gear button, type the address the receiver shows and tap **Connect**.
+     The address is remembered: from then on, a tap on the lights connects.
+   - **USB:** turn on USB debugging, plug the phone into the PC and allow debugging. Tap the Wi-Fi
+     icon so that it turns into the USB one, then tap the lights.
+4. The lights blink yellow until the receiver answers, then one turns green: the first for player 1,
+   the second for player 2 and so on.
 
 On ROG phones, add the app to Armoury Crate to map the AirTriggers onto the on-screen buttons.
 

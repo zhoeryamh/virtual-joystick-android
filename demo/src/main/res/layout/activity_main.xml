@@ -16,7 +16,6 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:focusableInTouchMode="true"
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
         android:paddingVertical="8dp">
@@ -119,73 +118,114 @@
                 </FrameLayout>
             </LinearLayout>
 
-            <!-- Readouts and connection -->
+            <!-- Connection lights and motion controls, low so the live values fit above -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1.4"
-                android:gravity="center"
+                android:gravity="bottom|center_horizontal"
                 android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/left_readout"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
-
-                <TextView
-                    android:id="@+id/right_readout"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
-
+                <!-- Two buttons. The player lights: tapped to connect, held to disconnect. The kind
+                     of connection: tapped to change it. -->
                 <LinearLayout
-                    android:layout_width="200dp"
-                    android:layout_height="wrap_content">
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:gravity="center_vertical">
 
-                    <Button
-                        android:id="@+id/link"
-                        android:layout_width="72dp"
-                        android:layout_height="wrap_content"
-                        android:minWidth="0dp" />
+                    <io.github.controlwear.virtual.joystick.demo.PlayerLedsView
+                        android:id="@+id/player_leds"
+                        android:layout_width="112dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/pill_background"
+                        android:clickable="true"
+                        android:focusable="true" />
 
-                    <EditText
-                        android:id="@+id/host"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:digits="0123456789."
-                        android:gravity="center"
-                        android:hint="PC IP address"
-                        android:imeOptions="actionDone|flagNoExtractUi"
-                        android:inputType="numberDecimal" />
+                    <ImageView
+                        android:id="@+id/link_icon"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="12dp"
+                        android:background="@drawable/toggle_background"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:padding="11dp"
+                        android:tint="@color/toggle_icon" />
                 </LinearLayout>
 
-                <Button
-                    android:id="@+id/connect"
-                    android:layout_width="200dp"
-                    android:layout_height="wrap_content"
-                    android:text="Connect" />
+                <!-- Each lit while switched on -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
 
-                <TextView
-                    android:id="@+id/status"
+                    <ImageButton
+                        android:id="@+id/tilt_steering"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_marginHorizontal="6dp"
+                        android:background="@drawable/toggle_background"
+                        android:contentDescription="Tilt steering"
+                        android:padding="12dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_steering"
+                        android:tint="@color/toggle_icon" />
+
+                    <ImageButton
+                        android:id="@+id/tilt_pedals"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_marginHorizontal="6dp"
+                        android:background="@drawable/toggle_background"
+                        android:contentDescription="Tilt pedals"
+                        android:padding="12dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_pedals"
+                        android:tint="@color/toggle_icon" />
+
+                    <ImageButton
+                        android:id="@+id/gyro_aim"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_marginHorizontal="6dp"
+                        android:background="@drawable/toggle_background"
+                        android:contentDescription="Gyro aim"
+                        android:padding="12dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_crosshair"
+                        android:tint="@color/toggle_icon" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="4dp">
 
-                <Button
-                    android:id="@+id/tilt_steering"
-                    android:layout_width="200dp"
-                    android:layout_height="wrap_content" />
+                    <ImageButton
+                        android:id="@+id/recenter"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:layout_marginHorizontal="6dp"
+                        android:background="@drawable/toggle_background"
+                        android:contentDescription="Recenter"
+                        android:padding="12dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_recenter"
+                        android:tint="@color/toggle_icon" />
 
-                <Button
-                    android:id="@+id/tilt_pedals"
-                    android:layout_width="200dp"
-                    android:layout_height="wrap_content" />
-
-                <Button
-                    android:id="@+id/gyro_aim"
-                    android:layout_width="200dp"
-                    android:layout_height="wrap_content" />
+                    <ImageButton
+                        android:id="@+id/open_settings"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:layout_marginHorizontal="6dp"
+                        android:background="@drawable/toggle_background"
+                        android:contentDescription="Settings"
+                        android:padding="12dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_gear"
+                        android:tint="@color/toggle_icon" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- A B X Y above the right joystick -->
@@ -262,4 +302,34 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+
+    <io.github.controlwear.virtual.joystick.demo.LiveValuesView
+        android:id="@+id/live_values"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="60dp"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/values_text"
+            android:layout_width="240dp"
+            android:layout_height="wrap_content"
+            android:background="@drawable/overlay_background"
+            android:gravity="center"
+            android:paddingVertical="4dp"
+            android:textSize="13sp" />
+
+        <!-- Double tapped to move the box, or to let touches through it -->
+        <ImageView
+            android:id="@+id/values_lock"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/overlay_button"
+            android:padding="8dp" />
+    </io.github.controlwear.virtual.joystick.demo.LiveValuesView>
+
+    <!-- Covers the controls while open -->
+    <include layout="@layout/settings" />
 </FrameLayout>

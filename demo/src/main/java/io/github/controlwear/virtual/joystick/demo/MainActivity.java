@@ -7,6 +7,8 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import java.security.SecureRandom;
@@ -23,15 +25,29 @@ public class MainActivity extends Activity {
     private static final String PREF_USB = "usb";
     private static final String PREF_ID = "id";
 
+    /** Without an answer for this long the lights show a problem, the app still trying. */
+    private static final int GIVE_UP_AFTER = 5000; // in milliseconds
+
     private GamepadSender sender;
     private boolean sending;
     private boolean usb;
+    private int attempt; // of connecting, to ignore what arrives late from an earlier one
     private Rumble rumble;
     private MotionControls motion;
-    private Button steeringButton, pedalsButton, aimButton;
+    private final GyroMap gyroMap = new GyroMap();
+    private SettingsPanel settings;
+    private LiveValuesView values;
+    private LatencyLine latency;
     private EditText host;
     private Button link, connect;
-    private TextView status;
+    private TextView status; // in the settings, the screen with the controls has the lights
+    private PlayerLedsView leds;
+    private ImageView linkIcon;
+
+    private final Runnable noAnswer = () -> {
+        leds.show(PlayerLedsView.PROBLEM);
+        status.setText("No answer from " + (usb ? "the PC" : host.getText()) + ", still trying");
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,12 +57,25 @@ public class MainActivity extends Activity {
         rumble = new Rumble(this);
         sender = new GamepadSender(phoneId());
 
-        bindStick("L", R.id.left_stick, R.id.left_readout, sender::setLeft);
-        bindStick("R", R.id.right_stick, R.id.right_readout, sender::setRight);
+        values = findViewById(R.id.live_values);
+        values.remember(getPreferences(MODE_PRIVATE));
+        latency = new LatencyLine(values);
+        bindStick("L", R.id.left_stick, LiveValuesView.LEFT_STICK, sender::setLeft);
+        bindStick("R", R.id.right_stick, LiveValuesView.RIGHT_STICK, sender::setRight);
         bindButtons();
         this.<DpadView>findViewById(R.id.dpad).setOnDirectionListener(sender::setKey);
         bindConnection();
         bindMotion();
+        settings = new SettingsPanel(this, getPreferences(MODE_PRIVATE), motion, gyroMap, sender,
+                latency);
+        findViewById(R.id.open_settings).setOnClickListener(view -> settings.open());
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!settings.close()) {
+            super.onBackPressed();
+        }
     }
 
     @Override
@@ -91,13 +120,12 @@ public class MainActivity extends Activity {
         return id;
     }
 
-    private void bindStick(String name, int stickId, int readoutId, JoystickView.OnMoveListener target) {
-        TextView readout = findViewById(readoutId);
-        readout.setText(format(name, 0, 0));
+    private void bindStick(String name, int stickId, int readout, JoystickView.OnMoveListener target) {
+        values.setStick(readout, format(name, 0, 0));
 
         JoystickView joystick = findViewById(stickId);
         joystick.setOnMoveListener((angle, strength) -> {
-            readout.setText(format(name, angle, strength));
+            values.setStick(readout, format(name, angle, strength));
             target.onMove(angle, strength);
         }, LOOP_INTERVAL);
     }
@@ -117,28 +145,71 @@ public class MainActivity extends Activity {
         host = findViewById(R.id.host);
         link = findViewById(R.id.link);
         connect = findViewById(R.id.connect);
-        status = findViewById(R.id.status);
+        status = findViewById(R.id.settings_status);
+        leds = findViewById(R.id.player_leds);
+        linkIcon = findViewById(R.id.link_icon);
+        status.setText("Not connected");
 
         SharedPreferences preferences = getPreferences(MODE_PRIVATE);
         host.setText(preferences.getString(PREF_HOST, ""));
         usb = preferences.getBoolean(PREF_USB, false);
         showLink();
-        link.setOnClickListener(view -> {
-            usb = !usb;
-            preferences.edit().putBoolean(PREF_USB, usb).apply();
-            status.setText("");
-            showLink();
-        });
+        link.setOnClickListener(view -> switchLink());
         connect.setOnClickListener(view -> {
             if (sending) {
-                stopSending("Stopped");
-            } else if (!usb && host.getText().length() == 0) {
-                status.setText("Enter the PC IP address");
+                disconnect();
             } else {
-                preferences.edit().putString(PREF_HOST, host.getText().toString()).apply();
-                startSending();
+                connect();
             }
         });
+
+        // the same from the screen with the controls: the icon changes the kind of connection,
+        // the lights are tapped to connect and held to disconnect
+        linkIcon.setOnClickListener(view -> switchLink());
+        leds.setOnClickListener(view -> {
+            if (!sending || leds.isProblem()) { // otherwise connected, or about to be
+                connect();
+            }
+        });
+        leds.setOnLongClickListener(view -> {
+            if (!sending) {
+                return false; // a long tap connects too
+            }
+            disconnect();
+            return true;
+        });
+    }
+
+    /** Over Wi-Fi the address of the PC is needed, which is entered in the settings. */
+    private void connect() {
+        if (!usb && host.getText().length() == 0) {
+            status.setText("Enter the PC IP address");
+            showPlayer(PlayerLedsView.PROBLEM);
+        } else {
+            getPreferences(MODE_PRIVATE).edit().putString(PREF_HOST, host.getText().toString())
+                    .apply();
+            startSending();
+        }
+    }
+
+    private void disconnect() {
+        stopSending("Not connected", PlayerLedsView.OFF);
+    }
+
+    /** Between USB and Wi-Fi, connecting again if it was connected or trying to. */
+    private void switchLink() {
+        boolean again = sending;
+        if (again) {
+            disconnect();
+        }
+        usb = !usb;
+        getPreferences(MODE_PRIVATE).edit().putBoolean(PREF_USB, usb).apply();
+        status.setText("Not connected");
+        showPlayer(PlayerLedsView.OFF); // no longer the problem of the other kind
+        showLink();
+        if (again) {
+            connect();
+        }
     }
 
     /** The address is only needed over Wi-Fi, and neither can change while connected. */
@@ -146,12 +217,20 @@ public class MainActivity extends Activity {
         link.setText(usb ? "USB" : "Wi-Fi");
         link.setEnabled(!sending);
         host.setEnabled(!sending && !usb);
+        linkIcon.setImageResource(usb ? R.drawable.ic_usb : R.drawable.ic_wifi);
+        linkIcon.setContentDescription("Connection: " + link.getText());
+    }
+
+    /** @param player a player or a state of {@link PlayerLedsView} */
+    private void showPlayer(int player) {
+        leds.removeCallbacks(noAnswer);
+        if (player == PlayerLedsView.CONNECTING) {
+            leds.postDelayed(noAnswer, GIVE_UP_AFTER);
+        }
+        leds.show(player);
     }
 
     private void bindMotion() {
-        steeringButton = findViewById(R.id.tilt_steering);
-        pedalsButton = findViewById(R.id.tilt_pedals);
-        aimButton = findViewById(R.id.gyro_aim);
         motion = new MotionControls(this, new MotionControls.Listener() {
             @Override
             public void onSteer(int percent) {
@@ -167,64 +246,74 @@ public class MainActivity extends Activity {
 
             @Override
             public void onAim(int x, int y) {
-                sender.setAim(x, y);
+                gyroMap.apply(x, y, sender);
                 showAim(x, y);
             }
         });
-        steeringButton.setEnabled(motion.isAvailable());
-        pedalsButton.setEnabled(motion.isAvailable());
-        aimButton.setEnabled(motion.isAimAvailable());
-        steeringButton.setOnClickListener(view -> motion.setSteeringOn(!motion.isSteeringOn()));
-        pedalsButton.setOnClickListener(view -> motion.setPedalsOn(!motion.isPedalsOn()));
-        aimButton.setOnClickListener(view -> motion.setAimOn(!motion.isAimOn()));
+        ImageButton steering = button(R.id.tilt_steering, motion.isAvailable());
+        steering.setOnClickListener(view -> {
+            motion.setSteeringOn(!motion.isSteeringOn());
+            view.setActivated(motion.isSteeringOn());
+        });
+        ImageButton pedals = button(R.id.tilt_pedals, motion.isAvailable());
+        pedals.setOnClickListener(view -> {
+            motion.setPedalsOn(!motion.isPedalsOn());
+            view.setActivated(motion.isPedalsOn());
+        });
+        ImageButton aim = button(R.id.gyro_aim, motion.isAimAvailable());
+        aim.setOnClickListener(view -> {
+            motion.setAimOn(!motion.isAimOn());
+            view.setActivated(motion.isAimOn());
+        });
+        button(R.id.recenter, motion.isAvailable()).setOnClickListener(view -> motion.recenter());
         showSteering(0);
         showPedals(0, 0);
         showAim(0, 0);
     }
 
+    /** An icon button, faded if the phone lacks the sensor for it. */
+    private ImageButton button(int id, boolean available) {
+        ImageButton button = findViewById(id);
+        button.setEnabled(available);
+        button.setAlpha(available ? 1 : 0.3f);
+        return button;
+    }
+
     private void showAim(int x, int y) {
-        String text = "Gyro aim: off";
-        if (motion.isAimOn()) {
-            text = "Aim: " + Math.min(100, Math.round(Math.hypot(x, y))) + "%";
-        }
-        show(aimButton, text);
+        values.setMotion(LiveValuesView.AIM, motion.isAimOn()
+                ? "Aim " + Math.min(100, Math.round(Math.hypot(x, y))) + "%" : null);
     }
 
     private void showSteering(int percent) {
-        String text = "Tilt steering: off";
-        if (motion.isSteeringOn()) {
-            String side = percent < 0 ? "left " : percent > 0 ? "right " : "";
-            text = "Steering: " + side + Math.abs(percent) + "%";
-        }
-        show(steeringButton, text);
+        String side = percent < 0 ? "L " : percent > 0 ? "R " : "";
+        values.setMotion(LiveValuesView.STEERING, motion.isSteeringOn()
+                ? "Steer " + side + Math.abs(percent) + "%" : null);
     }
 
     private void showPedals(int leftTrigger, int rightTrigger) {
-        String text = "Tilt pedals: off";
-        if (motion.isPedalsOn()) {
-            String trigger = leftTrigger > 0 ? "LT " : rightTrigger > 0 ? "RT " : "";
-            text = "Pedals: " + trigger + Math.max(leftTrigger, rightTrigger) * 100 / 255 + "%";
-        }
-        show(pedalsButton, text);
-    }
-
-    private static void show(Button button, String text) {
-        // the sensor reports often, only redraw on a change
-        if (!text.contentEquals(button.getText())) {
-            button.setText(text);
-        }
+        String trigger = leftTrigger > 0 ? "LT " : rightTrigger > 0 ? "RT " : "";
+        values.setMotion(LiveValuesView.PEDALS, motion.isPedalsOn()
+                ? "Pedal " + trigger + Math.max(leftTrigger, rightTrigger) * 100 / 255 + "%" : null);
     }
 
     private void startSending() {
         String address = host.getText().toString();
+        int current = ++attempt;
         sending = true;
         showLink();
         connect.setText("Disconnect");
+        latency.disconnected(); // until the receiver answers
+        leds.setSlow(false);
+        showPlayer(PlayerLedsView.CONNECTING);
         status.setText(describe(GamepadSender.NO_ANSWER, address));
         GamepadSender.Listener listener = new GamepadSender.Listener() {
             @Override
             public void onError(Exception e) {
-                runOnUiThread(() -> stopSending("Cannot send: " + e.getMessage()));
+                runOnUiThread(() -> {
+                    if (sending && current == attempt) {
+                        stopSending("Cannot send: " + e.getMessage(), PlayerLedsView.PROBLEM);
+                    }
+                });
             }
 
             @Override
@@ -235,8 +324,21 @@ public class MainActivity extends Activity {
             @Override
             public void onPlayer(int player) {
                 runOnUiThread(() -> {
-                    if (sending) { // may arrive after Disconnect
+                    if (sending && current == attempt) { // may arrive after Disconnect
+                        latency.setPlayer(player);
+                        leds.setSlow(latency.isHigh());
+                        showPlayer(player);
                         status.setText(describe(player, address));
+                    }
+                });
+            }
+
+            @Override
+            public void onLatency(long nanos) {
+                runOnUiThread(() -> {
+                    if (sending && current == attempt) {
+                        latency.add(nanos);
+                        leds.setSlow(latency.isHigh());
                     }
                 });
             }
@@ -258,11 +360,14 @@ public class MainActivity extends Activity {
         return usb ? "Waiting for the PC" : "Sending to " + address;
     }
 
-    private void stopSending(String message) {
+    private void stopSending(String message, int lights) {
         sender.stop();
         sending = false;
         showLink();
         connect.setText("Connect");
+        latency.disconnected();
+        leds.setSlow(false);
+        showPlayer(lights);
         status.setText(message);
     }
 

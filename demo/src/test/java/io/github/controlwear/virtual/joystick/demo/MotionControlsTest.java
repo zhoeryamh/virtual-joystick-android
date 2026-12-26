@@ -2,6 +2,7 @@ package io.github.controlwear.virtual.joystick.demo;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import android.view.Surface;
 
@@ -90,7 +91,8 @@ public class MotionControlsTest {
     private static int[] aim(double aroundRight, double aroundTop, double aroundOut, float[] up,
                              boolean steering, boolean pedals) {
         return MotionControls.aim((float) Math.toRadians(aroundTop), (float) Math.toRadians(-aroundRight),
-                (float) Math.toRadians(aroundOut), up, Surface.ROTATION_90, steering, pedals);
+                (float) Math.toRadians(aroundOut), up, Surface.ROTATION_90, steering, pedals,
+                MotionControls.AIM_DEAD_ZONE, MotionControls.FULL_AIM);
     }
 
     @Test
@@ -106,6 +108,31 @@ public class MotionControlsTest {
     public void aimIgnoresShakeAndStartsAboveTheGameDeadZone() {
         assertArrayEquals(new int[]{0, 0}, aim(2, 0, 0, UPRIGHT, false, false));
         assertArrayEquals(new int[]{0, 26}, aim(5, 0, 0, UPRIGHT, false, false));
+    }
+
+    @Test
+    public void aimDeadZoneAndSensitivityCanBeSet() {
+        float turn = (float) Math.toRadians(-10); // to the right, around the upright axis
+        assertArrayEquals(new int[]{0, 0},
+                MotionControls.aim(turn, 0, 0, UPRIGHT, Surface.ROTATION_90, false, false, 15, 150));
+        assertArrayEquals(new int[]{100, 0},
+                MotionControls.aim(turn, 0, 0, UPRIGHT, Surface.ROTATION_90, false, false, 0, 10));
+    }
+
+    private static MotionControls.Calibration readings(float x, float shake) {
+        MotionControls.Calibration calibration = new MotionControls.Calibration();
+        for (int i = 0; i < 50; i++) {
+            calibration.add(x + (i % 2 == 0 ? shake : -shake), 0, 0);
+        }
+        return calibration;
+    }
+
+    @Test
+    public void calibrationMeasuresTheDriftOfAStillPhoneOnly() {
+        assertEquals(0.02f, readings(0.02f, 0.005f).drift()[0], 0.0001f);
+        assertNull(readings(0.02f, 0.2f).drift()); // shaken
+        assertNull(readings(0.5f, 0).drift()); // turning
+        assertNull(new MotionControls.Calibration().drift()); // no readings
     }
 
     @Test

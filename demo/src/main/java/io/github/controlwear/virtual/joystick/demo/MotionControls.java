@@ -8,14 +8,18 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.view.Surface;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Controls the game by moving the phone. Each part is switched on separately:
  * <ul>
  * <li>steering: turning the phone like a steering wheel moves the left stick,</li>
  * <li>pedals: tilting the top of the screen away or towards the player works RT or LT,</li>
- * <li>aim: while the phone is being turned, the right stick follows, like looking around.</li>
+ * <li>aim: while the phone is being turned, a stick follows, like looking around.</li>
  * </ul>
- * For steering and pedals, the way the phone is held when switched on is the centre.
+ * For steering and pedals, the way the phone is held when switched on, or when centred again, is
+ * the centre.
  */
 class MotionControls implements SensorEventListener {
 
@@ -31,17 +35,20 @@ class MotionControls implements SensorEventListener {
     /** Larger than for steering, so the car does not creep, nor move when only steering. */
     private static final double PEDAL_DEAD_ZONE = 5; // in degrees
 
-    /** Turning speed which moves the aim stick fully. */
-    private static final double FULL_AIM = 150; // in degrees per second
+    /** Turning speed which moves the aim stick fully, at 100% sensitivity. */
+    static final double FULL_AIM = 150; // in degrees per second
 
-    /** Slower movements are the hand shaking or the sensor, not aiming. */
-    private static final double AIM_DEAD_ZONE = 3; // in degrees per second
+    /** Slower movements are the hand shaking or the sensor, not aiming. The default. */
+    static final int AIM_DEAD_ZONE = 3; // in degrees per second
 
     /**
      * Smallest stick position used while aiming. Games ignore positions near the centre, so
      * slow movements would do nothing without it.
      */
     private static final double MIN_AIM = 25; // in percent
+
+    /** The wait for the hand to leave the phone, then the time measured, when calibrating. */
+    private static final long SETTLE_TIME = 1_500_000_000L, MEASURE_TIME = 1_500_000_000L; // in ns
 
     interface Listener {
         /** Steering from -100 (full left) to 100 (full right). */
@@ -54,6 +61,55 @@ class MotionControls implements SensorEventListener {
         void onAim(int x, int y);
     }
 
+    /** The result of a calibration. */
+    interface CalibrationListener {
+        /** The turning speed the gyroscope reports at rest, or null if the phone was not still. */
+        void onCalibrated(float[] drift);
+    }
+
+    /** Measures the drift of the gyroscope while the phone rests. */
+    static class Calibration {
+        /** Readings further than this from the average mean the phone moved. */
+        private static final double MAX_SHAKE = 0.03; // in radians per second
+
+        /** A larger average means the phone was turning, not drifting. */
+        private static final double MAX_DRIFT = 0.1; // in radians per second
+
+        private static final int MIN_READINGS = 20;
+
+        private final List<float[]> readings = new ArrayList<>();
+
+        void add(float x, float y, float z) {
+            readings.add(new float[]{x, y, z});
+        }
+
+        /** The average reading, or null if the phone was not still. */
+        float[] drift() {
+            if (readings.size() < MIN_READINGS) {
+                return null;
+            }
+            float[] average = new float[3];
+            for (float[] reading : readings) {
+                for (int i = 0; i < 3; i++) {
+                    average[i] += reading[i] / readings.size();
+                }
+            }
+            for (float[] reading : readings) {
+                for (int i = 0; i < 3; i++) {
+                    if (Math.abs(reading[i] - average[i]) > MAX_SHAKE) {
+                        return null;
+                    }
+                }
+            }
+            for (float value : average) {
+                if (Math.abs(value) > MAX_DRIFT) {
+                    return null;
+                }
+            }
+            return average;
+        }
+    }
+
     private final Activity activity;
     private final SensorManager sensors;
     private final Sensor sensor; // the direction of up
@@ -62,6 +118,12 @@ class MotionControls implements SensorEventListener {
     private boolean steeringOn, pedalsOn, aimOn;
     private double steeringCentre, pedalCentre;
     private float[] up; // last reading of the sensor, null until there is one
+    private double aimDeadZone = AIM_DEAD_ZONE, fullAim = FULL_AIM;
+    private boolean invertX, invertY, invertSteering, invertPedals;
+    private float[] drift = new float[3]; // taken off the readings of the gyroscope
+    private Calibration calibration; // null unless calibrating
+    private CalibrationListener calibrationListener;
+    private long calibrationStart; // time of its first reading, 0 before it
 
     MotionControls(Activity activity, Listener listener) {
         this.activity = activity;
@@ -114,11 +176,59 @@ class MotionControls implements SensorEventListener {
         register();
     }
 
+    /** Takes the current position as the centre of steering and pedals. */
+    void recenter() {
+        steeringCentre = Double.NaN;
+        pedalCentre = Double.NaN;
+    }
+
+    /**
+     * @param deadZone slower turns are ignored, in degrees per second
+     * @param fullAim turning speed which moves the stick fully, in degrees per second
+     */
+    void setAimTuning(double deadZone, double fullAim, boolean invertX, boolean invertY) {
+        aimDeadZone = deadZone;
+        this.fullAim = fullAim;
+        this.invertX = invertX;
+        this.invertY = invertY;
+    }
+
+    /** Inverted steering turns the other way, inverted pedals swap LT and RT. */
+    void setTiltInvert(boolean steering, boolean pedals) {
+        invertSteering = steering;
+        invertPedals = pedals;
+    }
+
+    void setDrift(float x, float y, float z) {
+        drift = new float[]{x, y, z};
+    }
+
+    /** Measures the drift, the phone has to rest meanwhile. Needs {@link #isAimAvailable()}. */
+    void calibrate(CalibrationListener listener) {
+        calibration = new Calibration();
+        calibrationListener = listener;
+        calibrationStart = 0;
+        register();
+    }
+
+    private void endCalibration(float[] measured) {
+        CalibrationListener listener = calibrationListener;
+        calibration = null;
+        calibrationListener = null;
+        if (measured != null) {
+            drift = measured;
+        }
+        listener.onCalibrated(measured);
+    }
+
     void resume() {
         register();
     }
 
     void pause() {
+        if (calibration != null) {
+            endCalibration(null);
+        }
         sensors.unregisterListener(this);
         listener.onSteer(0);
         listener.onPedals(0, 0);
@@ -132,7 +242,7 @@ class MotionControls implements SensorEventListener {
         if (steeringOn || pedalsOn || aimOn) {
             sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME);
         }
-        if (aimOn) {
+        if (aimOn || calibration != null) {
             sensors.registerListener(this, gyroscope, SensorManager.SENSOR_DELAY_GAME);
         }
     }
@@ -145,9 +255,12 @@ class MotionControls implements SensorEventListener {
         int rotation = activity.getWindowManager().getDefaultDisplay().getRotation();
 
         if (event.sensor.getType() == Sensor.TYPE_GYROSCOPE) {
-            if (aimOn && up != null) {
-                int[] aim = aim(x, y, z, up, rotation, steeringOn, pedalsOn);
-                listener.onAim(aim[0], aim[1]);
+            if (calibration != null) {
+                calibrate(x, y, z, event.timestamp);
+            } else if (aimOn && up != null) {
+                int[] aim = aim(x - drift[0], y - drift[1], z - drift[2], up, rotation,
+                        steeringOn, pedalsOn, aimDeadZone, fullAim);
+                listener.onAim(invertX ? -aim[0] : aim[0], invertY ? -aim[1] : aim[1]);
             }
             return;
         }
@@ -158,7 +271,8 @@ class MotionControls implements SensorEventListener {
             if (Double.isNaN(steeringCentre)) {
                 steeringCentre = roll;
             }
-            listener.onSteer(steering(roll - steeringCentre));
+            int percent = steering(roll - steeringCentre);
+            listener.onSteer(invertSteering ? -percent : percent);
         }
         if (pedalsOn) {
             double pitch = pitch(x, y, z, rotation);
@@ -167,7 +281,24 @@ class MotionControls implements SensorEventListener {
             }
             // the shortest way round from the centre
             double tilt = Math.IEEEremainder(pitch - pedalCentre, 360);
+            if (invertPedals) {
+                tilt = -tilt;
+            }
             listener.onPedals(pedal(-tilt), pedal(tilt));
+        }
+    }
+
+    private void calibrate(float x, float y, float z, long time) {
+        if (calibrationStart == 0) {
+            calibrationStart = time;
+            listener.onAim(0, 0); // nothing stays held while measuring
+        }
+        long elapsed = time - calibrationStart;
+        if (elapsed >= SETTLE_TIME + MEASURE_TIME) {
+            endCalibration(calibration.drift());
+            register(); // stops the gyroscope if aim is off
+        } else if (elapsed >= SETTLE_TIME) {
+            calibration.add(x, y, z);
         }
     }
 
@@ -206,10 +337,12 @@ class MotionControls implements SensorEventListener {
      * @param up the direction of up, in the axes of the phone
      * @param steering whether turning the phone like a wheel is used to steer
      * @param pedals whether tilting the phone up and down is used by the pedals
+     * @param deadZone slower turns are ignored, in degrees per second
+     * @param full turning speed which moves the stick fully, in degrees per second
      * @return {x, y} from -100 to 100, positive is right and up
      */
     static int[] aim(float x, float y, float z, float[] up, int rotation,
-                     boolean steering, boolean pedals) {
+                     boolean steering, boolean pedals, double deadZone, double full) {
         float turnX = screenX(x, y, rotation);
         float turnY = screenY(x, y, rotation);
 
@@ -226,10 +359,10 @@ class MotionControls implements SensorEventListener {
         double upwards = pedals ? 0 : Math.toDegrees(turnX);
 
         double speed = Math.hypot(right, upwards);
-        if (speed <= AIM_DEAD_ZONE) {
+        if (speed <= deadZone) {
             return new int[]{0, 0};
         }
-        double stick = MIN_AIM + (100 - MIN_AIM) * beyond(speed, AIM_DEAD_ZONE, FULL_AIM);
+        double stick = MIN_AIM + (100 - MIN_AIM) * beyond(speed, deadZone, full);
         return new int[]{(int) Math.round(stick * right / speed), (int) Math.round(stick * upwards / speed)};
     }
 

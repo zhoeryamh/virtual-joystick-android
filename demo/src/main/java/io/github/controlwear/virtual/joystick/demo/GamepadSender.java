@@ -28,6 +28,9 @@ import java.util.Locale;
  * <p>
  * Packets received, repeated while the receiver is running: "VJR largeMotor smallMotor", and
  * "VJP player" with 1 to 4, or 0 when all the players are taken
+ * <p>
+ * To measure the latency, "VJQ time" is also sent twice a second, and the receiver answers "VJA
+ * time" at once. Older receivers ignore it.
  */
 class GamepadSender {
 
@@ -41,6 +44,12 @@ class GamepadSender {
 
     /** Over USB, the wait before looking for the receiver again. */
     private static final int RETRY_DELAY = 500; // in milliseconds
+
+    /** Between two measurements of the latency. */
+    private static final int PING_INTERVAL = 500; // in milliseconds
+
+    /** Without an answer for this long, the latency is unknown. */
+    private static final int PING_TIMEOUT = 2000; // in milliseconds
 
     /** A tap is reported for at least this long, so it is not lost between two packets. */
     private static final int MIN_PRESS = 50; // in milliseconds
@@ -60,10 +69,16 @@ class GamepadSender {
          * are taken, or {@link #NO_ANSWER}.
          */
         void onPlayer(int player);
+
+        /**
+         * Called from a background thread with each measurement of the latency, the time there
+         * and back in nanoseconds, or -1 while there is no answer.
+         */
+        void onLatency(long nanos);
     }
 
     /** Reads what the receiver says, used by one thread only. */
-    private static class Replies {
+    private class Replies {
         private final Listener listener;
         private int player = NO_ANSWER;
 
@@ -81,6 +96,12 @@ class GamepadSender {
                 }
                 if (parts.length == 2 && parts[0].equals("VJP")) {
                     setPlayer(Integer.parseInt(parts[1]));
+                    return true;
+                }
+                if (parts.length == 2 && parts[0].equals("VJA")) {
+                    long nanos = SystemClock.elapsedRealtimeNanos() - Long.parseLong(parts[1]);
+                    lastAnswer = SystemClock.uptimeMillis();
+                    listener.onLatency(Math.max(0, nanos));
                     return true;
                 }
             } catch (NumberFormatException e) {
@@ -107,9 +128,12 @@ class GamepadSender {
     private int heldKeys;
     private int tilt; // steering from the sensor, -100 to 100
     private int leftTrigger, rightTrigger; // from the sensor, the LT and RT keys come on top
-    private int aimX, aimY; // from the gyroscope, added to the right stick
+    // from the gyroscope, added to the sticks and buttons
+    private int gyroLeftX, gyroLeftY, gyroRightX, gyroRightY, gyroKeys;
     private final long[] reportUntil = new long[Key.values().length];
     private Thread thread;
+    private volatile long lastAnswer; // to a measurement, or when they started
+    private volatile long lastPing;
 
     /** @param id letters and digits, up to 32, which stay the same for this phone */
     GamepadSender(String id) {
@@ -135,9 +159,18 @@ class GamepadSender {
         rightTrigger = right;
     }
 
-    synchronized void setAim(int x, int y) {
-        aimX = x;
-        aimY = y;
+    /** What the gyroscope moves. Its keys are separate from the held ones, so neither releases the other. */
+    synchronized void setGyro(int leftX, int leftY, int rightX, int rightY, int keys) {
+        gyroLeftX = leftX;
+        gyroLeftY = leftY;
+        gyroRightX = rightX;
+        gyroRightY = rightY;
+        for (int i = 0; i < reportUntil.length; i++) {
+            if ((keys & ~gyroKeys & 1 << i) != 0) { // just pressed
+                reportUntil[i] = SystemClock.uptimeMillis() + MIN_PRESS;
+            }
+        }
+        gyroKeys = keys;
     }
 
     synchronized void setKey(Key key, boolean down) {
@@ -147,6 +180,19 @@ class GamepadSender {
         } else {
             heldKeys &= ~(1 << key.ordinal());
         }
+    }
+
+    /** The message to send when it is time to measure the latency, otherwise null. */
+    private String ping(Listener listener) {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastPing < PING_INTERVAL) {
+            return null;
+        }
+        lastPing = now;
+        if (now - lastAnswer > PING_TIMEOUT) {
+            listener.onLatency(-1);
+        }
+        return "VJQ " + SystemClock.elapsedRealtimeNanos();
     }
 
     void start(String host, Listener listener) {
@@ -159,6 +205,7 @@ class GamepadSender {
 
     private void start(Runnable sending) {
         stop();
+        lastAnswer = SystemClock.uptimeMillis();
         thread = new Thread(sending, "gamepad-sender");
         thread.start();
     }
@@ -179,6 +226,10 @@ class GamepadSender {
             try {
                 while (!Thread.currentThread().isInterrupted()) {
                     send(socket, address, packet(sequence++));
+                    String ping = ping(listener);
+                    if (ping != null) {
+                        send(socket, address, ping);
+                    }
                     Thread.sleep(INTERVAL);
                 }
             } catch (InterruptedException e) {
@@ -207,23 +258,27 @@ class GamepadSender {
 
                     while (!Thread.currentThread().isInterrupted()) {
                         write(out, packet(sequence++));
-                        while (in.available() > 0) {
-                            int next = in.read();
-                            if (next != '\n') {
-                                line.append((char) next);
-                                continue;
-                            }
-                            if (replies.read(line.toString())) {
-                                lastReply = SystemClock.uptimeMillis();
-                            }
-                            line.setLength(0);
+                        String ping = ping(listener);
+                        if (ping != null) {
+                            write(out, ping);
+                        }
+                        if (readReplies(in, line, replies)) {
+                            lastReply = SystemClock.uptimeMillis();
                         }
                         // without a receiver, adb accepts the connection and closes it right away
                         if (SystemClock.uptimeMillis() - lastReply > VIBRATION_TIMEOUT) {
                             replies.silent();
                         }
                         try {
-                            Thread.sleep(INTERVAL);
+                            long next = SystemClock.uptimeMillis() + INTERVAL;
+                            // after a ping, look for the answer often, not to add to its time
+                            while (ping != null && SystemClock.uptimeMillis() < next) {
+                                Thread.sleep(1);
+                                if (readReplies(in, line, replies)) {
+                                    lastReply = SystemClock.uptimeMillis();
+                                }
+                            }
+                            Thread.sleep(Math.max(0, next - SystemClock.uptimeMillis()));
                         } catch (InterruptedException e) {
                             // stop() was called, leave the receiver with everything released
                             write(out, release(sequence));
@@ -248,11 +303,30 @@ class GamepadSender {
         }
     }
 
+    /**
+     * Reads what has arrived without waiting, the start of an unfinished message stays in line.
+     * Returns true if there was a message from the receiver.
+     */
+    private static boolean readReplies(InputStream in, StringBuilder line, Replies replies)
+            throws IOException {
+        boolean answered = false;
+        while (in.available() > 0) {
+            int next = in.read();
+            if (next != '\n') {
+                line.append((char) next);
+                continue;
+            }
+            answered |= replies.read(line.toString());
+            line.setLength(0);
+        }
+        return answered;
+    }
+
     private static void write(OutputStream out, String text) throws IOException {
         out.write((text + "\n").getBytes(StandardCharsets.US_ASCII));
     }
 
-    private static void receive(DatagramSocket socket, InetAddress receiver, Listener listener) {
+    private void receive(DatagramSocket socket, InetAddress receiver, Listener listener) {
         DatagramPacket packet = new DatagramPacket(new byte[32], 32);
         Replies replies = new Replies(listener);
         try {
@@ -286,14 +360,14 @@ class GamepadSender {
 
     private synchronized String packet(long sequence) {
         long now = SystemClock.uptimeMillis();
-        int keys = heldKeys;
+        int keys = heldKeys | gyroKeys;
         for (int i = 0; i < reportUntil.length; i++) {
             if (now < reportUntil[i]) {
                 keys |= 1 << i;
             }
         }
-        int[] left = addToStick(leftAngle, leftStrength, tilt, 0);
-        int[] right = addToStick(rightAngle, rightStrength, aimX, aimY);
+        int[] left = addToStick(leftAngle, leftStrength, tilt + gyroLeftX, gyroLeftY);
+        int[] right = addToStick(rightAngle, rightStrength, gyroRightX, gyroRightY);
         return String.format(Locale.US, "VJ3 %d %d %d %d %d %d %d %d %s",
                 sequence, left[0], left[1], right[0], right[1], keys, leftTrigger, rightTrigger, id);
     }

@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settings"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#212121"
+    android:clickable="true"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="360dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:focusableInTouchMode="true"
+        android:orientation="vertical"
+        android:paddingVertical="8dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Settings"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/close_settings"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Done" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Connection"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <Button
+                android:id="@+id/link"
+                android:layout_width="96dp"
+                android:layout_height="wrap_content" />
+
+            <EditText
+                android:id="@+id/host"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:digits="0123456789."
+                android:gravity="center"
+                android:hint="PC IP address"
+                android:imeOptions="actionDone|flagNoExtractUi"
+                android:inputType="numberDecimal" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/connect"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Connect" />
+
+        <TextView
+            android:id="@+id/settings_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:gravity="center" />
+
+        <Switch
+            android:id="@+id/show_values"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:saveEnabled="false"
+            android:text="Show live values" />
+
+        <Switch
+            android:id="@+id/show_latency"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:saveEnabled="false"
+            android:text="Show latency" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Tilt steering and pedals"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <Switch
+            android:id="@+id/invert_steering"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:saveEnabled="false"
+            android:text="Invert steering" />
+
+        <Switch
+            android:id="@+id/invert_pedals"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:saveEnabled="false"
+            android:text="Invert pedals (swap LT and RT)" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Gyro aim"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/dead_zone_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/dead_zone"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:max="20"
+            android:saveEnabled="false" />
+
+        <TextView
+            android:id="@+id/sensitivity_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <SeekBar
+            android:id="@+id/sensitivity"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:max="11"
+            android:saveEnabled="false" />
+
+        <Switch
+            android:id="@+id/invert_x"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:saveEnabled="false"
+            android:text="Invert left and right" />
+
+        <Switch
+            android:id="@+id/invert_y"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:saveEnabled="false"
+            android:text="Invert up and down" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Gyro moves" />
+
+            <Spinner
+                android:id="@+id/target"
+                android:layout_width="180dp"
+                android:layout_height="match_parent"
+                android:saveEnabled="false" />
+        </LinearLayout>
+
+        <!-- Shown when the gyroscope presses buttons -->
+        <LinearLayout
+            android:id="@+id/buttons_map"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Aiming left presses" />
+
+                <Spinner
+                    android:id="@+id/key_left"
+                    android:layout_width="180dp"
+                    android:layout_height="match_parent"
+                    android:saveEnabled="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Aiming right presses" />
+
+                <Spinner
+                    android:id="@+id/key_right"
+                    android:layout_width="180dp"
+                    android:layout_height="match_parent"
+                    android:saveEnabled="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Aiming up presses" />
+
+                <Spinner
+                    android:id="@+id/key_up"
+                    android:layout_width="180dp"
+                    android:layout_height="match_parent"
+                    android:saveEnabled="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Aiming down presses" />
+
+                <Spinner
+                    android:id="@+id/key_down"
+                    android:layout_width="180dp"
+                    android:layout_height="match_parent"
+                    android:saveEnabled="false" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/calibrate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Calibrate gyro" />
+
+        <TextView
+            android:id="@+id/calibrate_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="Put the phone on a table and leave it for 3 seconds" />
+    </LinearLayout>
+</ScrollView>
