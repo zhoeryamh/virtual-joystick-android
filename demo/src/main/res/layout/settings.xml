@@ -48,7 +48,7 @@
 
             <Button
                 android:id="@+id/link"
-                android:layout_width="96dp"
+                android:layout_width="128dp"
                 android:layout_height="wrap_content" />
 
             <EditText
@@ -61,6 +61,28 @@
                 android:hint="PC IP address"
                 android:imeOptions="actionDone|flagNoExtractUi"
                 android:inputType="numberDecimal" />
+        </LinearLayout>
+
+        <!-- Shown for Bluetooth, instead of the address -->
+        <LinearLayout
+            android:id="@+id/bluetooth_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/make_visible"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Make visible" />
+
+            <Button
+                android:id="@+id/choose_device"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Choose device" />
         </LinearLayout>
 
         <Button

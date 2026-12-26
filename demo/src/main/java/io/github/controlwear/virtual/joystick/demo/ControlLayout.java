@@ -24,7 +24,7 @@ class ControlLayout {
         Y("Y", 52, 52), X("X", 52, 52), B("B", 52, 52), A("A", 52, 52),
         LEFT_STICK("Left stick", 0, 0), RIGHT_STICK("Right stick", 0, 0), // sized to the screen
         L3("L3", 52, 52), R3("R3", 52, 52),
-        LEDS("Player lights", 112, 44), LINK("USB or Wi-Fi", 44, 44),
+        LEDS("Player lights", 112, 44), LINK("Connection", 44, 44),
         STEERING("Tilt steering", 56, 56), PEDALS("Tilt pedals", 56, 56), AIM("Gyro aim", 56, 56),
         RECENTER("Recenter", 52, 52), SETTINGS("Settings", 52, 52);
 

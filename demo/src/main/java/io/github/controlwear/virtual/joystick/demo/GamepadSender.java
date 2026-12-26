@@ -17,7 +17,8 @@ import java.util.Locale;
 /**
  * Sends the state of the joysticks and buttons to the receiver about 60 times per second, over UDP
  * on Wi-Fi, or over TCP through a USB cable. The receiver answers with the vibration asked by the
- * game.
+ * game. Over Bluetooth there is no receiver, the state goes to an {@link Output} as a
+ * {@link HidReport}.
  * <p>
  * Over USB, "adb reverse" (run by the receiver) takes the connection from the phone to the PC, and
  * every message ends with a new line.
@@ -75,6 +76,12 @@ class GamepadSender {
          * and back in nanoseconds, or -1 while there is no answer.
          */
         void onLatency(long nanos);
+    }
+
+    /** Where the reports go over Bluetooth. */
+    interface Output {
+        /** Called from the sending thread, also when nothing has changed. */
+        void send(byte[] report);
     }
 
     /** Reads what the receiver says, used by one thread only. */
@@ -201,6 +208,19 @@ class GamepadSender {
 
     void startUsb(Listener listener) {
         start(() -> sendUsb(listener));
+    }
+
+    void startBluetooth(Output output) {
+        start(() -> {
+            try {
+                while (!Thread.currentThread().isInterrupted()) {
+                    output.send(report());
+                    Thread.sleep(INTERVAL);
+                }
+            } catch (InterruptedException e) {
+                // stop() was called
+            }
+        });
     }
 
     private void start(Runnable sending) {
@@ -359,6 +379,18 @@ class GamepadSender {
     }
 
     private synchronized String packet(long sequence) {
+        int[] left = leftStick();
+        int[] right = rightStick();
+        return String.format(Locale.US, "VJ3 %d %d %d %d %d %d %d %d %s",
+                sequence, left[0], left[1], right[0], right[1], keys(), leftTrigger, rightTrigger, id);
+    }
+
+    private synchronized byte[] report() {
+        return HidReport.of(leftStick(), rightStick(), keys(), leftTrigger, rightTrigger);
+    }
+
+    /** The held keys, and those tapped too shortly to have been sent. */
+    private int keys() {
         long now = SystemClock.uptimeMillis();
         int keys = heldKeys | gyroKeys;
         for (int i = 0; i < reportUntil.length; i++) {
@@ -366,10 +398,15 @@ class GamepadSender {
                 keys |= 1 << i;
             }
         }
-        int[] left = addToStick(leftAngle, leftStrength, tilt + gyroLeftX, gyroLeftY);
-        int[] right = addToStick(rightAngle, rightStrength, gyroRightX, gyroRightY);
-        return String.format(Locale.US, "VJ3 %d %d %d %d %d %d %d %d %s",
-                sequence, left[0], left[1], right[0], right[1], keys, leftTrigger, rightTrigger, id);
+        return keys;
+    }
+
+    private int[] leftStick() {
+        return addToStick(leftAngle, leftStrength, tilt + gyroLeftX, gyroLeftY);
+    }
+
+    private int[] rightStick() {
+        return addToStick(rightAngle, rightStrength, gyroRightX, gyroRightY);
     }
 
     /** Everything released. */

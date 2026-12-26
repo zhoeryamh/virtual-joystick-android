@@ -63,7 +63,8 @@ class LatencyLine {
     private final LiveValuesView values;
     private final Recent recent = new Recent(SAMPLES);
     private int player = GamepadSender.NO_ANSWER;
-    private boolean on; // the line is shown
+    private boolean on; // the line is switched on
+    private boolean available = true; // there is a receiver to measure to
     private boolean high;
 
     LatencyLine(LiveValuesView values) {
@@ -82,6 +83,14 @@ class LatencyLine {
     void setOn(boolean on) {
         this.on = on;
         show(UNKNOWN); // until the next measurement
+    }
+
+    /** Without a receiver, as over Bluetooth, the line is hidden. */
+    void setAvailable(boolean available) {
+        if (available != this.available) {
+            this.available = available;
+            show(UNKNOWN);
+        }
     }
 
     void setPlayer(int player) {
@@ -116,6 +125,6 @@ class LatencyLine {
     }
 
     private void show(String text) {
-        values.setLatency(on ? text : null);
+        values.setLatency(on && available ? text : null);
     }
 }

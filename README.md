@@ -1,7 +1,7 @@
 # virtual-joystick-android
 
-Use an Android phone as a game controller for a Windows PC, or add an on-screen joystick to your
-own Android app.
+Use an Android phone as a game controller for a Windows PC or, over Bluetooth, for another device,
+or add an on-screen joystick to your own Android app.
 
 This is a fork of [controlwear/virtual-joystick-android](https://github.com/controlwear/virtual-joystick-android),
 a joystick view library for Android. The fork updates its build, fixes touch bugs and adds a
@@ -16,7 +16,9 @@ controller app, **Virtual Joystick**.
 
 The app sends its controls to
 [virtual-joystick-receiver](https://github.com/zhoeryamh/virtual-joystick-receiver), which runs on
-the PC and shows each phone to games as an Xbox 360 controller.
+the PC and shows each phone to games as an Xbox 360 controller. Over Bluetooth the phone is a
+gamepad by itself, for another phone, a tablet or anything else which takes one, with nothing to
+install there.
 
 ### Features
 
@@ -83,24 +85,37 @@ For gyro aim:
 
 **Feedback and connection**
 - Vibration from the game, its strength imitated by pulsing the phone's motor
-- Wi-Fi or USB cable
+- Wi-Fi or USB cable to the receiver, or Bluetooth without it
 - Up to four phones at once, each shown its player number
 - Four lights next to a USB or Wi-Fi icon:
   - one green: your player
   - that one blinking red: high latency, 50 ms or more on average
   - all blinking yellow: connecting or reconnecting
-  - all blinking red: no answer from the PC for 5 seconds (the app keeps trying), no free player,
-    or nothing can be sent; the reason is next to **Connect** in the settings
+  - all blinking red: no answer from the PC or the Bluetooth device for 5 seconds (the app keeps
+    trying), no free player, or nothing can be sent; the reason is next to **Connect** in the
+    settings
 - Tap the lights to connect, or to try again; hold them to disconnect
-- Tap the USB or Wi-Fi icon to change the connection, a running one is made again the new way
+- Tap the Wi-Fi, USB or Bluetooth icon to change the connection, a running one is made again the
+  new way
 - A phone that drops out gets the same player back
 - The PC address is remembered, the screen stays on, and everything is released when you leave
   the app
 
+**Bluetooth** works differently from the other two connections:
+- No vibration, player numbers or latency, as there is no receiver. The first light turns green
+  when a device is connected
+- The other device gets two sticks, a D-pad, the buttons including L3 and R3, and LT and RT, with
+  everything the motion controls do
+- Only games which support controllers respond to it
+- The gamepad is there only while the app is in front, and it connects again when you come back
+- Bluetooth keyboards and controllers connected to this phone may stop working meanwhile
+
 ### Requirements
 
 - Android 5.0 (Lollipop) or later. Tested on an ASUS ROG Phone 7 with Android 15
-- A Windows PC running the
+- For Bluetooth: Android 9 or later, on a phone whose maker has left in the Bluetooth gamepad
+  feature (HID device profile), and nothing below
+- For Wi-Fi and USB: a Windows PC running the
   [receiver](https://github.com/zhoeryamh/virtual-joystick-receiver#requirements), which needs the
   ViGEmBus driver
 - For Wi-Fi: the phone and the PC on the same network
@@ -109,6 +124,8 @@ For gyro aim:
 The app and the receiver should have the same version number.
 
 ### Setup
+
+For Wi-Fi and USB:
 
 1. On the PC, set up the receiver as its
    [README](https://github.com/zhoeryamh/virtual-joystick-receiver#setup) describes, and start it.
@@ -122,6 +139,16 @@ The app and the receiver should have the same version number.
      icon so that it turns into the USB one, then tap the lights.
 4. The lights blink yellow until the receiver answers, then one turns green: the first for player 1,
    the second for player 2 and so on.
+
+For Bluetooth:
+
+1. Install the app as above. If the two devices are already paired, unpair them on both first, or
+   the other one may not see a controller.
+2. Tap the connection icon until it shows Bluetooth, then open the settings, tap **Make visible**
+   and allow **Nearby devices** and being visible.
+3. On the other device, pair a new Bluetooth device and pick this phone.
+4. If the first light does not turn green, tap **Choose device** and pick the other one. It is
+   remembered: from then on, a tap on the lights connects.
 
 On ROG phones, add the app to Armoury Crate to map the AirTriggers onto the on-screen buttons.
 
