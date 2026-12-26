@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * What is remembered of the controls: the layouts to choose from, those of the app and the saved
- * ones, which one is used, and their look.
+ * ones, which one is used, their look and what lies behind them.
  */
 class LayoutStore {
 
@@ -18,6 +18,7 @@ class LayoutStore {
     private static final String PREF_LAYOUT = "layout:";
 
     private static final String PREF_LOOK = "look";
+    private static final String PREF_BACKGROUND = "background";
 
     private final SharedPreferences preferences;
 
@@ -31,6 +32,14 @@ class LayoutStore {
 
     void saveLook(Look look) {
         preferences.edit().putString(PREF_LOOK, look.encode()).apply();
+    }
+
+    Background loadBackground() {
+        return Background.decode(preferences.getString(PREF_BACKGROUND, ""));
+    }
+
+    void saveBackground(Background background) {
+        preferences.edit().putString(PREF_BACKGROUND, background.encode()).apply();
     }
 
     /** All of them, those of the app first. */

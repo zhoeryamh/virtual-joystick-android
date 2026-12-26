@@ -1,6 +1,7 @@
 package io.github.controlwear.virtual.joystick.demo;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
@@ -72,6 +73,11 @@ public class MainActivity extends Activity {
                 latency);
         findViewById(R.id.open_settings).setOnClickListener(view -> settings.open());
         bindLayout();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        editor.onActivityResult(requestCode, resultCode, data);
     }
 
     @Override

@@ -4,6 +4,13 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- A color or picture of the player, see Background -->
+    <io.github.controlwear.virtual.joystick.demo.BackgroundView
+        android:id="@+id/background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
+
     <!-- Takes touches on empty areas. Without it, a finger resting there would stop
          Android from delivering the other fingers to the buttons and joysticks. -->
     <View

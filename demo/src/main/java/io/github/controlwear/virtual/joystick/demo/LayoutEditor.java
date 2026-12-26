@@ -2,6 +2,7 @@ package io.github.controlwear.virtual.joystick.demo;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputFilter;
@@ -25,8 +26,8 @@ import java.util.List;
 import io.github.controlwear.virtual.joystick.demo.ControlLayout.Control;
 
 /**
- * Chooses the layout of the controls in the settings, and edits it and their look in a small
- * window over them. The layouts of the app stay as they are, a change to one is saved as a new
+ * Chooses the layout of the controls in the settings, and edits it, their look and what is
+ * behind them in a small window over them. The layouts of the app stay as they are, a change to one is saved as a new
  * layout.
  */
 class LayoutEditor {
@@ -47,6 +48,13 @@ class LayoutEditor {
     private static final int MIN_SIZE = Math.round(ControlLayout.MIN_SCALE * 100);
     private static final int TRANSPARENCY_STEP = 5; // in percent
     private static final int AREA_STEP = 10; // in dp
+    private static final int DIM_STEP = 5; // in percent
+
+    private enum Page { LAYOUT, LOOK, BACKGROUND }
+
+    private interface ColorChoice {
+        void choose(int color);
+    }
 
     /** To choose from, after the original one. */
     private static final int[] COLORS = {0xFFFFFFFF, 0xFFBDBDBD, 0xFF444444, 0xFF000000,
@@ -72,10 +80,14 @@ class LayoutEditor {
     private final View stickRow, areaRow;
     private final Switch floating, follow;
     private final SeekBar areaWidth, areaHeight;
+    private final BackgroundEditor backdrop;
+    private final View backgroundPage;
+    private final GridLayout backgroundColors;
+    private final SeekBar dim;
 
     private Control selected;
     private boolean picking;
-    private boolean looking; // the page of the look is open, not of the layout
+    private Page page = Page.LAYOUT;
     private boolean updating; // the widgets are being set, not used
     private String before; // the layout as editing began
 
@@ -107,12 +119,18 @@ class LayoutEditor {
         follow = activity.findViewById(R.id.editor_follow);
         areaWidth = activity.findViewById(R.id.editor_area_width);
         areaHeight = activity.findViewById(R.id.editor_area_height);
+        backdrop = new BackgroundEditor(activity, store,
+                activity.findViewById(R.id.background), this::showSelected);
+        backgroundPage = activity.findViewById(R.id.editor_background_page);
+        backgroundColors = activity.findViewById(R.id.editor_background_colors);
+        dim = activity.findViewById(R.id.editor_dim);
 
         controls.setSource(store::load);
         controls.setLook(store.loadLook());
         bindBar();
         bindLook();
         bindFloating();
+        bindBackground();
         bindPresets();
     }
 
@@ -161,7 +179,10 @@ class LayoutEditor {
             showSelected();
         });
         click(R.id.editor_reset, view -> {
-            if (looking) {
+            if (page == Page.BACKGROUND) {
+                backdrop.reset();
+                showSelected();
+            } else if (page == Page.LOOK) {
                 controls.getLook().clear();
                 controls.apply();
                 showSelected();
@@ -175,6 +196,7 @@ class LayoutEditor {
         click(R.id.editor_save_as, view -> askName("Save layout as", "", name -> {
             store.save(name, controls.getLayout());
             store.saveLook(controls.getLook());
+            backdrop.save();
             finish();
         }));
         click(R.id.editor_cancel, view -> cancel());
@@ -228,10 +250,10 @@ class LayoutEditor {
     }
 
     private void bindLook() {
-        click(R.id.editor_tab_layout, view -> showPage(false));
-        click(R.id.editor_tab_look, view -> showPage(true));
-        addSwatches(colors, false);
-        addSwatches(secondColors, true);
+        click(R.id.editor_tab_layout, view -> showPage(Page.LAYOUT));
+        click(R.id.editor_tab_look, view -> showPage(Page.LOOK));
+        addSwatches(colors, color -> colorSelected(color, false));
+        addSwatches(secondColors, color -> colorSelected(color, true));
         transparency.setMax(Look.MAX_TRANSPARENCY / TRANSPARENCY_STEP);
         transparency.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -262,8 +284,62 @@ class LayoutEditor {
         });
     }
 
+    private void bindBackground() {
+        click(R.id.editor_tab_background, view -> showPage(Page.BACKGROUND));
+        addSwatches(backgroundColors, color -> {
+            backdrop.setColor(color);
+            showSelected();
+        });
+        click(R.id.editor_picture, view -> backdrop.choosePicture());
+        click(R.id.editor_picture_remove, view -> {
+            backdrop.removePicture();
+            showSelected();
+        });
+        dim.setMax(Background.MAX_DIM / DIM_STEP);
+        dim.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                if (fromUser) {
+                    backdrop.setDim(value * DIM_STEP);
+                    showSelected();
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+            }
+        });
+    }
+
+    /** The answer of the file picker. */
+    void onActivityResult(int request, int result, Intent data) {
+        if (isEditing()) { // the app may have been started again meanwhile
+            backdrop.onActivityResult(request, result, data);
+        }
+    }
+
+    private void colorSelected(int color, boolean second) {
+        for (Control member : controls.getLayout().members(selected)) {
+            if (second) {
+                // a group may hold joysticks and buttons, whose second color differs
+                if ((Look.second(member) == Look.Second.KNOB)
+                        == (Look.second(selected) == Look.Second.KNOB)) {
+                    controls.getLook().setSecondColor(member, color);
+                }
+            } else {
+                controls.getLook().setColor(member, color);
+            }
+        }
+        controls.apply();
+        showSelected();
+    }
+
     /** A round button for each color, the first one for the original color. */
-    private void addSwatches(GridLayout grid, boolean second) {
+    private void addSwatches(GridLayout grid, ColorChoice choice) {
         float dp = activity.getResources().getDisplayMetrics().density;
         for (int i = 0; i <= COLORS.length; i++) {
             int color = i == 0 ? Look.ORIGINAL : COLORS[i - 1];
@@ -273,21 +349,7 @@ class LayoutEditor {
             swatch.setTextColor(Color.WHITE);
             swatch.setGravity(Gravity.CENTER);
             swatch.setContentDescription(i == 0 ? "Original color" : COLOR_NAMES[i - 1]);
-            swatch.setOnClickListener(view -> {
-                for (Control member : controls.getLayout().members(selected)) {
-                    if (second) {
-                        // a group may hold joysticks and buttons, whose second color differs
-                        if ((Look.second(member) == Look.Second.KNOB)
-                                == (Look.second(selected) == Look.Second.KNOB)) {
-                            controls.getLook().setSecondColor(member, color);
-                        }
-                    } else {
-                        controls.getLook().setColor(member, color);
-                    }
-                }
-                controls.apply();
-                showSelected();
-            });
+            swatch.setOnClickListener(view -> choice.choose(color));
             GridLayout.LayoutParams size = new GridLayout.LayoutParams();
             size.width = size.height = Math.round(26 * dp);
             size.setMargins(Math.round(3 * dp), Math.round(2 * dp), Math.round(3 * dp),
@@ -312,8 +374,9 @@ class LayoutEditor {
         }
     }
 
-    private void showPage(boolean look) {
-        looking = look;
+    private void showPage(Page shown) {
+        page = shown;
+        controls.setMover(page == Page.BACKGROUND ? backdrop : null);
         picking = false;
         controls.setPicking(false);
         showSelected();
@@ -427,7 +490,7 @@ class LayoutEditor {
         before = controls.getLayout().encode();
         bar.setVisibility(View.VISIBLE);
         controls.startEditing(this::touched);
-        looking = false;
+        page = Page.LAYOUT;
         select(null);
     }
 
@@ -452,10 +515,18 @@ class LayoutEditor {
     /** Sets the window up for the selected control. */
     private void showSelected() {
         boolean any = selected != null;
-        layoutPage.setVisibility(looking ? View.GONE : View.VISIBLE);
+        boolean looking = page == Page.LOOK;
+        layoutPage.setVisibility(page == Page.LAYOUT ? View.VISIBLE : View.GONE);
         lookPage.setVisibility(looking && any ? View.VISIBLE : View.GONE);
-        activity.findViewById(R.id.editor_tab_layout).setAlpha(looking ? 0.45f : 1);
+        backgroundPage.setVisibility(page == Page.BACKGROUND ? View.VISIBLE : View.GONE);
+        activity.findViewById(R.id.editor_tab_layout).setAlpha(page == Page.LAYOUT ? 1 : 0.45f);
         activity.findViewById(R.id.editor_tab_look).setAlpha(looking ? 1 : 0.45f);
+        activity.findViewById(R.id.editor_tab_background)
+                .setAlpha(page == Page.BACKGROUND ? 1 : 0.45f);
+        if (page == Page.BACKGROUND) {
+            showBackground();
+            return;
+        }
         sizeRow.setVisibility(any ? View.VISIBLE : View.GONE);
         shown.setVisibility(any && selected.isHideable() ? View.VISIBLE : View.GONE);
         groupRow.setVisibility(any ? View.VISIBLE : View.GONE);
@@ -513,6 +584,21 @@ class LayoutEditor {
         textButton.setText("Text of " + selected.label + "…");
     }
 
+    private void showBackground() {
+        Background background = backdrop.get();
+        title.setText(background.picture ? "Drag or pinch the picture"
+                : "Pick a color or a picture");
+        // a picture covers the color
+        activity.findViewById(R.id.editor_background_color_row)
+                .setVisibility(background.picture ? View.GONE : View.VISIBLE);
+        activity.findViewById(R.id.editor_dim_row)
+                .setVisibility(background.picture ? View.VISIBLE : View.GONE);
+        activity.findViewById(R.id.editor_picture_remove).setEnabled(background.picture);
+        markSwatch(backgroundColors, background.color);
+        dim.setProgress(background.dim / DIM_STEP);
+        this.<TextView>find(R.id.editor_dim_label).setText(background.dim + "%");
+    }
+
     private void showSize() {
         sizeLabel.setText(Math.round(controls.getLayout().scale(selected) * 100) + "%");
     }
@@ -529,6 +615,7 @@ class LayoutEditor {
             store.save(name, layout);
         }
         store.saveLook(controls.getLook());
+        backdrop.save();
         finish();
     }
 
@@ -545,6 +632,7 @@ class LayoutEditor {
         bar.setVisibility(View.GONE);
         controls.stopEditing();
         controls.setLook(store.loadLook()); // without what was not saved
+        backdrop.load();
         use();
     }
 

@@ -67,6 +67,7 @@ public class ControlsView extends ViewGroup {
     private OnEditListener listener; // null unless editing
     private Control selected;
     private boolean picking; // touches choose what to group with, and move nothing
+    private OnTouchListener mover; // takes the touches while editing what is behind
 
     private int pointer = -1; // the finger editing
     private Control held;
@@ -140,6 +141,7 @@ public class ControlsView extends ViewGroup {
 
     void stopEditing() {
         listener = null;
+        mover = null;
         selected = null;
         pointer = -1;
         apply();
@@ -156,6 +158,13 @@ public class ControlsView extends ViewGroup {
 
     void setPicking(boolean picking) {
         this.picking = picking;
+        invalidate();
+    }
+
+    /** While set, touches go to it and the controls are shown unmarked. Null to edit them. */
+    void setMover(OnTouchListener mover) {
+        this.mover = mover;
+        held = null;
         invalidate();
     }
 
@@ -270,7 +279,7 @@ public class ControlsView extends ViewGroup {
     @Override
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
-        if (!isEditing() || layout == null) {
+        if (!isEditing() || layout == null || mover != null) {
             return;
         }
         List<Control> chosen = selected == null ? null : layout.members(selected);
@@ -314,6 +323,9 @@ public class ControlsView extends ViewGroup {
     public boolean onTouchEvent(MotionEvent event) {
         if (!isEditing() || layout == null) {
             return super.onTouchEvent(event);
+        }
+        if (mover != null) {
+            return mover.onTouch(this, event);
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:

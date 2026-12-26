@@ -47,6 +47,10 @@ the PC and shows each phone to games as an Xbox 360 controller.
   icon or knob, how see-through it is (up to 80%) and the text on a button (up to 8 characters,
   it sends the same as before). Colors and transparency apply to its whole group, and **Same for
   all** gives them to every control. The look is the same in every layout
+- The **Background** page of the editor puts a color or a picture from the phone behind the
+  controls. A picture can be dragged, pinched to zoom (up to 3 times) and darkened (up to 80%), and
+  always covers the whole screen. The app keeps its own copy, so the original can be deleted. The
+  background is the same in every layout
 
 **Motion**, each switched on with its own button (steering wheel, pedals, crosshair), lit while on,
 and depending on the sensors of the phone
