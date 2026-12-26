@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown over the controls while their layout is edited -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/editor"
+    android:layout_width="300dp"
+    android:layout_height="wrap_content"
+    android:layout_gravity="top|center_horizontal"
+    android:layout_marginTop="4dp"
+    android:background="@drawable/editor_background"
+    android:clickable="true"
+    android:orientation="vertical"
+    android:padding="6dp"
+    android:visibility="gone">
+
+    <!-- Also moves the window -->
+    <TextView
+        android:id="@+id/editor_title"
+        android:drawableStart="@drawable/ic_move"
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:gravity="center"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        style="?android:attr/buttonBarStyle"
+        android:layout_width="match_parent"
+        android:layout_height="36dp">
+
+        <Button
+            android:id="@+id/editor_tab_layout"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:padding="0dp"
+            android:text="Layout" />
+
+        <Button
+            android:id="@+id/editor_tab_look"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:padding="0dp"
+            android:text="Look" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/editor_layout_page"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/editor_size_row"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="Size" />
+
+        <SeekBar
+            android:id="@+id/editor_size"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:saveEnabled="false" />
+
+        <TextView
+            android:id="@+id/editor_size_label"
+            android:layout_width="44dp"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <Switch
+        android:id="@+id/editor_shown"
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:paddingHorizontal="8dp"
+        android:saveEnabled="false"
+        android:text="Shown" />
+
+    <!-- Shown for one of A B X Y -->
+    <Switch
+        android:id="@+id/editor_face"
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:paddingHorizontal="8dp"
+        android:saveEnabled="false"
+        android:text="A B X Y grouped" />
+
+    <LinearLayout
+        android:id="@+id/editor_group_row"
+        style="?android:attr/buttonBarStyle"
+        android:layout_width="match_parent"
+        android:layout_height="40dp">
+
+        <Button
+            android:id="@+id/editor_group"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+
+        <Button
+            android:id="@+id/editor_ungroup"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="Ungroup" />
+    </LinearLayout>
+    </LinearLayout>
+
+    <!-- Colors, transparency and text of the selected control -->
+    <LinearLayout
+        android:id="@+id/editor_look_page"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/editor_color_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="52dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Color" />
+
+            <GridLayout
+                android:id="@+id/editor_colors"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:columnCount="7" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/editor_second_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/editor_second_label"
+                android:layout_width="52dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp" />
+
+            <GridLayout
+                android:id="@+id/editor_second_colors"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:columnCount="7" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/editor_transparency_row"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Transparency" />
+
+            <SeekBar
+                android:id="@+id/editor_transparency"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:saveEnabled="false" />
+
+            <TextView
+                android:id="@+id/editor_transparency_label"
+                android:layout_width="36dp"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/editor_look_buttons"
+            style="?android:attr/buttonBarStyle"
+            android:layout_width="match_parent"
+            android:layout_height="40dp">
+
+            <Button
+                android:id="@+id/editor_text"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:padding="0dp" />
+
+            <Button
+                android:id="@+id/editor_all"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:padding="0dp"
+                android:text="Same for all" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        style="?android:attr/buttonBarStyle"
+        android:layout_width="match_parent"
+        android:layout_height="40dp">
+
+        <Button
+            android:id="@+id/editor_reset"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="Reset" />
+
+        <Button
+            android:id="@+id/editor_save_as"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.3"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="Save as" />
+
+        <Button
+            android:id="@+id/editor_cancel"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.2"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="Cancel" />
+
+        <Button
+            android:id="@+id/editor_done"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="Done" />
+    </LinearLayout>
+</LinearLayout>

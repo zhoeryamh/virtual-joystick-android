@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nearly solid, so the controls behind do not mix with what is written on it -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#F5121212" />
+    <corners android:radius="8dp" />
+</shape>

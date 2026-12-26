@@ -31,6 +31,7 @@ public class DpadView extends View {
     private final EnumSet<GamepadSender.Key> held = EnumSet.noneOf(GamepadSender.Key.class);
     private final OwnFinger finger = new OwnFinger();
     private OnDirectionListener listener;
+    private int color = Color.DKGRAY, pressedColor = Color.GRAY;
 
     public DpadView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -38,6 +39,13 @@ public class DpadView extends View {
 
     void setOnDirectionListener(OnDirectionListener listener) {
         this.listener = listener;
+    }
+
+    /** @param chosen {@link Look#ORIGINAL} for the one of the buttons */
+    void setColor(int chosen) {
+        color = chosen == Look.ORIGINAL ? Color.DKGRAY : chosen;
+        pressedColor = chosen == Look.ORIGINAL ? Color.GRAY : Look.pressed(chosen);
+        invalidate();
     }
 
     @Override
@@ -93,11 +101,11 @@ public class DpadView extends View {
         float arm = w / 3;
         float corner = arm / 5;
 
-        paint.setColor(Color.DKGRAY);
+        paint.setColor(color);
         canvas.drawRoundRect(arm, 0, 2 * arm, h, corner, corner, paint);
         canvas.drawRoundRect(0, h / 2 - arm / 2, w, h / 2 + arm / 2, corner, corner, paint);
 
-        paint.setColor(Color.GRAY);
+        paint.setColor(pressedColor);
         for (GamepadSender.Key key : held) {
             switch (key) {
                 case UP:

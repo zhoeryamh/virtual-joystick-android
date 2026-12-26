@@ -27,6 +27,22 @@ the PC and shows each phone to games as an Xbox 360 controller.
 - Many fingers at once. Each control follows only the finger that took hold of it, so a stray
   touch does not move a stick
 
+**Layout**, under **Settings**
+- Three built-in layouts: **Default**, **Racing** (large LT and RT under the right thumb instead of
+  the right stick) and **Shooter** (larger triggers and right stick)
+- **Edit layout** to drag any control where you like, change its size from 50% to 200%, or hide it.
+  The gear button cannot be hidden. Nothing is sent to the PC while editing
+- Controls can be grouped, to be moved, resized and hidden together. A, B, X and Y start as one
+  group, with a switch to separate them
+- Your own layouts are saved by name, and can be renamed and deleted. Changing a built-in one saves
+  it as a new layout
+- The editor's window can be dragged by its title off what lies under it
+- A layout is positions, sizes and groups only, the other settings are the same for all of them
+- The **Look** page of the editor changes the selected control: its color, the color of its text,
+  icon or knob, how see-through it is (up to 80%) and the text on a button (up to 8 characters,
+  it sends the same as before). Colors and transparency apply to its whole group, and **Same for
+  all** gives them to every control. The look is the same in every layout
+
 **Motion**, each switched on with its own button (steering wheel, pedals, crosshair), lit while on,
 and depending on the sensors of the phone
 - **Tilt steering:** turn the phone like a steering wheel to move the left stick

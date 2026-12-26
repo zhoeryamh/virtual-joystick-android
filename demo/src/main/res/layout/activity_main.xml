@@ -13,295 +13,197 @@
         android:importantForAccessibility="no"
         android:soundEffectsEnabled="false" />
 
-    <LinearLayout
+    <!-- Placed by the layout the player chose, see ControlLayout. Later ones lie on top. -->
+    <io.github.controlwear.virtual.joystick.demo.ControlsView
+        android:id="@+id/controls"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="8dp">
+        android:layout_height="match_parent">
 
-        <!-- Top row: LT LB, Back Start, RB RT -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="48dp">
+        <io.github.controlwear.virtual.joystick.android.JoystickView
+            android:id="@+id/left_stick"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="LEFT_STICK"
+            app:JV_backgroundColor="#444444"
+            app:JV_buttonColor="#FF0000" />
 
-            <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                android:layout_width="88dp"
-                android:layout_height="match_parent"
-                android:tag="LT"
-                android:text="LT" />
+        <io.github.controlwear.virtual.joystick.android.JoystickView
+            android:id="@+id/right_stick"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="RIGHT_STICK"
+            app:JV_backgroundColor="#444444"
+            app:JV_buttonColor="#FF0000" />
 
-            <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                android:layout_width="88dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="12dp"
-                android:tag="LB"
-                android:text="LB" />
+        <io.github.controlwear.virtual.joystick.demo.DpadView
+            android:id="@+id/dpad"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="DPAD" />
 
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="LT"
+            android:text="LT" />
 
-            <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                android:layout_width="80dp"
-                android:layout_height="40dp"
-                android:tag="BACK"
-                android:text="Back" />
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="LB"
+            android:text="LB" />
 
-            <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                android:layout_width="80dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="24dp"
-                android:tag="START"
-                android:text="Start" />
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="BACK"
+            android:text="Back" />
 
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="START"
+            android:text="Start" />
 
-            <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                android:layout_width="88dp"
-                android:layout_height="match_parent"
-                android:tag="RB"
-                android:text="RB" />
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="RB"
+            android:text="RB" />
 
-            <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                android:layout_width="88dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="12dp"
-                android:tag="RT"
-                android:text="RT" />
-        </LinearLayout>
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="RT"
+            android:text="RT" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:baselineAligned="false">
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="Y"
+            android:text="Y"
+            android:textColor="#FFD54F"
+            android:textSize="18sp" />
 
-            <!-- D-pad above the left joystick -->
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="2"
-                android:orientation="vertical">
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="X"
+            android:text="X"
+            android:textColor="#64B5F6"
+            android:textSize="18sp" />
 
-                <io.github.controlwear.virtual.joystick.demo.DpadView
-                    android:id="@+id/dpad"
-                    android:layout_width="148dp"
-                    android:layout_height="148dp"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="8dp" />
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="B"
+            android:text="B"
+            android:textColor="#FF8A80"
+            android:textSize="18sp" />
 
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1">
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="A"
+            android:text="A"
+            android:textColor="#81C784"
+            android:textSize="18sp" />
 
-                    <io.github.controlwear.virtual.joystick.android.JoystickView
-                        android:id="@+id/left_stick"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:layout_gravity="center_horizontal"
-                        app:JV_backgroundColor="#444444"
-                        app:JV_buttonColor="#FF0000" />
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="L3"
+            android:text="L3" />
 
-                    <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
-                        android:layout_gravity="bottom|end"
-                        android:layout_marginBottom="8dp"
-                        android:tag="L3"
-                        android:text="L3" />
-                </FrameLayout>
-            </LinearLayout>
+        <io.github.controlwear.virtual.joystick.demo.GamepadButton
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="R3"
+            android:text="R3" />
 
-            <!-- Connection lights and motion controls, low so the live values fit above -->
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1.4"
-                android:gravity="bottom|center_horizontal"
-                android:orientation="vertical">
+        <!-- The player lights: tapped to connect, held to disconnect. The kind of connection:
+             tapped to change it. -->
+        <io.github.controlwear.virtual.joystick.demo.PlayerLedsView
+            android:id="@+id/player_leds"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/pill_background"
+            android:clickable="true"
+            android:focusable="true"
+            android:tag="LEDS" />
 
-                <!-- Two buttons. The player lights: tapped to connect, held to disconnect. The kind
-                     of connection: tapped to change it. -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:gravity="center_vertical">
+        <ImageView
+            android:id="@+id/link_icon"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/toggle_background"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="11dp"
+            android:tag="LINK"
+            android:tint="@color/toggle_icon" />
 
-                    <io.github.controlwear.virtual.joystick.demo.PlayerLedsView
-                        android:id="@+id/player_leds"
-                        android:layout_width="112dp"
-                        android:layout_height="44dp"
-                        android:background="@drawable/pill_background"
-                        android:clickable="true"
-                        android:focusable="true" />
+        <!-- Motion controls, each lit while switched on -->
+        <ImageButton
+            android:id="@+id/tilt_steering"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/toggle_background"
+            android:contentDescription="Tilt steering"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_steering"
+            android:tag="STEERING"
+            android:tint="@color/toggle_icon" />
 
-                    <ImageView
-                        android:id="@+id/link_icon"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:layout_marginStart="12dp"
-                        android:background="@drawable/toggle_background"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:padding="11dp"
-                        android:tint="@color/toggle_icon" />
-                </LinearLayout>
+        <ImageButton
+            android:id="@+id/tilt_pedals"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/toggle_background"
+            android:contentDescription="Tilt pedals"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_pedals"
+            android:tag="PEDALS"
+            android:tint="@color/toggle_icon" />
 
-                <!-- Each lit while switched on -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content">
+        <ImageButton
+            android:id="@+id/gyro_aim"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/toggle_background"
+            android:contentDescription="Gyro aim"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_crosshair"
+            android:tag="AIM"
+            android:tint="@color/toggle_icon" />
 
-                    <ImageButton
-                        android:id="@+id/tilt_steering"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:layout_marginHorizontal="6dp"
-                        android:background="@drawable/toggle_background"
-                        android:contentDescription="Tilt steering"
-                        android:padding="12dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_steering"
-                        android:tint="@color/toggle_icon" />
+        <ImageButton
+            android:id="@+id/recenter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/toggle_background"
+            android:contentDescription="Recenter"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_recenter"
+            android:tag="RECENTER"
+            android:tint="@color/toggle_icon" />
 
-                    <ImageButton
-                        android:id="@+id/tilt_pedals"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:layout_marginHorizontal="6dp"
-                        android:background="@drawable/toggle_background"
-                        android:contentDescription="Tilt pedals"
-                        android:padding="12dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_pedals"
-                        android:tint="@color/toggle_icon" />
-
-                    <ImageButton
-                        android:id="@+id/gyro_aim"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:layout_marginHorizontal="6dp"
-                        android:background="@drawable/toggle_background"
-                        android:contentDescription="Gyro aim"
-                        android:padding="12dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_crosshair"
-                        android:tint="@color/toggle_icon" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:layout_marginBottom="4dp">
-
-                    <ImageButton
-                        android:id="@+id/recenter"
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
-                        android:layout_marginHorizontal="6dp"
-                        android:background="@drawable/toggle_background"
-                        android:contentDescription="Recenter"
-                        android:padding="12dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_recenter"
-                        android:tint="@color/toggle_icon" />
-
-                    <ImageButton
-                        android:id="@+id/open_settings"
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
-                        android:layout_marginHorizontal="6dp"
-                        android:background="@drawable/toggle_background"
-                        android:contentDescription="Settings"
-                        android:padding="12dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_gear"
-                        android:tint="@color/toggle_icon" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- A B X Y above the right joystick -->
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="2"
-                android:orientation="vertical">
-
-                <FrameLayout
-                    android:layout_width="164dp"
-                    android:layout_height="148dp"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="8dp">
-
-                    <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
-                        android:layout_gravity="top|center_horizontal"
-                        android:tag="Y"
-                        android:text="Y"
-                        android:textColor="#FFD54F"
-                        android:textSize="18sp" />
-
-                    <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
-                        android:layout_gravity="center_vertical|start"
-                        android:tag="X"
-                        android:text="X"
-                        android:textColor="#64B5F6"
-                        android:textSize="18sp" />
-
-                    <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
-                        android:layout_gravity="center_vertical|end"
-                        android:tag="B"
-                        android:text="B"
-                        android:textColor="#FF8A80"
-                        android:textSize="18sp" />
-
-                    <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
-                        android:layout_gravity="bottom|center_horizontal"
-                        android:tag="A"
-                        android:text="A"
-                        android:textColor="#81C784"
-                        android:textSize="18sp" />
-                </FrameLayout>
-
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1">
-
-                    <io.github.controlwear.virtual.joystick.android.JoystickView
-                        android:id="@+id/right_stick"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:layout_gravity="center_horizontal"
-                        app:JV_backgroundColor="#444444"
-                        app:JV_buttonColor="#FF0000" />
-
-                    <io.github.controlwear.virtual.joystick.demo.GamepadButton
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
-                        android:layout_gravity="bottom|start"
-                        android:layout_marginBottom="8dp"
-                        android:tag="R3"
-                        android:text="R3" />
-                </FrameLayout>
-            </LinearLayout>
-        </LinearLayout>
-    </LinearLayout>
+        <ImageButton
+            android:id="@+id/open_settings"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/toggle_background"
+            android:contentDescription="Settings"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_gear"
+            android:tag="SETTINGS"
+            android:tint="@color/toggle_icon" />
+    </io.github.controlwear.virtual.joystick.demo.ControlsView>
 
     <io.github.controlwear.virtual.joystick.demo.LiveValuesView
         android:id="@+id/live_values"
@@ -329,6 +231,8 @@
             android:background="@drawable/overlay_button"
             android:padding="8dp" />
     </io.github.controlwear.virtual.joystick.demo.LiveValuesView>
+
+    <include layout="@layout/editor" />
 
     <!-- Covers the controls while open -->
     <include layout="@layout/settings" />

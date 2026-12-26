@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private MotionControls motion;
     private final GyroMap gyroMap = new GyroMap();
     private SettingsPanel settings;
+    private LayoutEditor editor;
     private LiveValuesView values;
     private LatencyLine latency;
     private EditText host;
@@ -69,11 +70,14 @@ public class MainActivity extends Activity {
         settings = new SettingsPanel(this, getPreferences(MODE_PRIVATE), motion, gyroMap, sender,
                 latency);
         findViewById(R.id.open_settings).setOnClickListener(view -> settings.open());
+        bindLayout();
     }
 
     @Override
     public void onBackPressed() {
-        if (!settings.close()) {
+        if (editor.isEditing()) {
+            editor.cancel();
+        } else if (!settings.close()) {
             super.onBackPressed();
         }
     }
@@ -95,7 +99,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        motion.resume();
+        if (!editor.isEditing()) {
+            motion.resume();
+        }
         if (sending) {
             startSending();
         }
@@ -107,6 +113,44 @@ public class MainActivity extends Activity {
         rumble.stop();
         motion.pause();
         super.onPause();
+    }
+
+    private void bindLayout() {
+        ControlsView controls = findViewById(R.id.controls);
+        editor = new LayoutEditor(this, new LayoutStore(getPreferences(MODE_PRIVATE)), controls,
+                new LayoutEditor.Listener() {
+                    private boolean valuesHidden; // by editing, to be shown again
+
+                    @Override
+                    public void onEditStart() {
+                        motion.pause(); // tilting the phone would still be sent
+                        valuesHidden = values.getVisibility() == View.VISIBLE;
+                        values.setVisibility(View.GONE);
+                    }
+
+                    @Override
+                    public void onLayoutUsed(ControlLayout layout) {
+                        if (valuesHidden) {
+                            values.setVisibility(View.VISIBLE);
+                            valuesHidden = false;
+                        }
+                        switchOffHidden(layout);
+                        motion.resume();
+                    }
+                });
+    }
+
+    /** Motion without its button could not be switched off any more. */
+    private void switchOffHidden(ControlLayout layout) {
+        if (motion.isSteeringOn() && layout.isHidden(ControlLayout.Control.STEERING)) {
+            findViewById(R.id.tilt_steering).performClick();
+        }
+        if (motion.isPedalsOn() && layout.isHidden(ControlLayout.Control.PEDALS)) {
+            findViewById(R.id.tilt_pedals).performClick();
+        }
+        if (motion.isAimOn() && layout.isHidden(ControlLayout.Control.AIM)) {
+            findViewById(R.id.gyro_aim).performClick();
+        }
     }
 
     /** Chosen at random on the first start, the receiver knows this phone by it. */
@@ -271,11 +315,10 @@ public class MainActivity extends Activity {
         showAim(0, 0);
     }
 
-    /** An icon button, faded if the phone lacks the sensor for it. */
+    /** An icon button, disabled and so shown faded if the phone lacks the sensor for it. */
     private ImageButton button(int id, boolean available) {
         ImageButton button = findViewById(id);
         button.setEnabled(available);
-        button.setAlpha(available ? 1 : 0.3f);
         return button;
     }
 
